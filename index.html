@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Ripple Compliance Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#232f3e;--navy2:#37475a;--orange:#ff9900;--blue:#146eb4;--bg:#f3f4f6;--card:#fff;--line:#e3e6e6;--mut:#565959;--red:#b00020;--redbg:#fde4e4;--grn:#067d62;--grnbg:#e3f6e8}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Amazon Ember',Arial,Helvetica,sans-serif;background:var(--bg);color:#0f1111}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header h1{margin:0;font-size:19px} header .s{font-size:12px;color:#c8d1db;margin-top:3px}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,.btn{font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid #c5ccd3;background:#fff;color:#111;cursor:pointer}
+.btn.o{background:var(--orange);border-color:#e88b00;font-weight:700}
+.btn:disabled{opacity:.55;cursor:wait}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;background:#3b4b5e;color:#dfe6ee}
+.pill.ok{background:#0b6b3a;color:#fff}
+nav{display:flex;gap:4px;padding:0 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:62px;z-index:19}
+nav button{border:none;background:none;padding:12px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;font-weight:600}
+nav button.on{color:var(--navy);border-bottom-color:var(--orange)}
+main{padding:18px 22px 40px;max-width:1600px;margin:auto}
+.drop{border:2px dashed #b7c0c9;border-radius:12px;background:#fff;padding:26px;text-align:center;color:var(--mut);margin-bottom:18px;cursor:pointer}
+.drop.hot{border-color:var(--orange);background:#fff8ec}
+.drop b{color:var(--navy);font-size:15px}
+.files{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.files span{font-size:12px;padding:4px 10px;border-radius:20px;background:#eef0f2}
+.files span.ok{background:var(--grnbg);color:var(--grn);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:12px 15px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi.bad{border-left-color:var(--red)} .kpi.good{border-left-color:var(--grn)}
+.kpi .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.kpi .v{font-size:27px;font-weight:700;margin:5px 0 3px} .kpi .v small{font-size:13px;color:var(--mut);font-weight:400}
+.kpi .d{font-size:12px} .kpi .pw{font-size:11px;color:var(--mut);margin-top:5px;border-top:1px dashed var(--line);padding-top:5px}
+.up{color:var(--red);font-weight:700} .dn{color:var(--grn);font-weight:700}
+.sec{font-size:14px;font-weight:700;margin:20px 0 9px;color:var(--navy);border-left:4px solid var(--orange);padding-left:8px;display:flex;justify-content:space-between;align-items:center}
+.wrap{overflow:auto;border:1px solid #d5d9d9;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);max-height:640px}
+table{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap;width:100%}
+th,td{border-right:1px solid #eef0f0;border-bottom:1px solid #eef0f0;padding:7px 9px;text-align:center}
+th{background:var(--navy2);color:#fff;font-weight:600;position:sticky;top:0;z-index:2}
+tr.h2 th{top:31px;background:#4a5b70;font-size:11px}
+th.wk0{background:#5b6b7f} th.wk1{background:var(--blue)}
+td.lbl{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}
+tr.zone td{background:#eef3f8;font-weight:700} tr.zone td.lbl{background:#eef3f8}
+tr.tot td{background:#fff4e0;font-weight:700} tr.tot td.lbl{background:#fff4e0}
+td.wkc{background:#f7f8fa;font-weight:700}
+.r{background:var(--redbg)!important;color:var(--red);font-weight:700}
+.g{color:var(--grn)}
+.f{color:#d0d0d0}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy)}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.bar .n{width:70px;font-weight:600} .bar .t{flex:1;background:#eef0f2;border-radius:4px;height:14px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--blue)} .bar .t i.r2{background:#d13212}
+.bar .v{width:72px;text-align:right}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--line)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--mut)}
+.chart .c .b{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}
+.chart .c .b.r2{background:#d13212} .chart .c .b.p{background:#9aa7b4}
+.chart .c .b.stack{display:flex;flex-direction:column;background:none}
+.lab{display:flex;gap:6px;font-size:10px;color:var(--mut)} .lab div{flex:1;text-align:center}
+.empty{padding:40px;text-align:center;color:var(--mut);background:#fff;border-radius:10px;border:1px solid var(--line)}
+.legend{font-size:11px;color:var(--mut);font-weight:400}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}
+.hide{display:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:99}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📊 Ripple Compliance Dashboard</h1>
+    <div class="s" id="sub">DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance</div>
+  </div>
+  <div class="ctrl">
+    <span class="pill" id="conn" title="Ripple Data Collector userscript">Collector: not connected</span>
+    <label class="pill" style="background:#3b4b5e">DEA <select id="nDEA" style="padding:3px 6px;font-size:12px"></select></label><label class="pill" style="background:#3b4b5e">CPT <select id="nCPT" style="padding:3px 6px;font-size:12px"></select></label><label class="pill" style="background:#3b4b5e">Fluid <select id="nFL" style="padding:3px 6px;font-size:12px"></select></label>
+    <button class="btn o" id="refresh" title="Ripple se teeno reports abhi laao">🔄 Ripple se Refresh</button>
+    <button class="btn" id="upl">📂 Upload</button>
+    <button class="btn" id="xls">⬇ Excel</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="ov" class="on">Overview</button>
+  <button data-t="dea">🚚 DEA Miss</button>
+  <button data-t="rca">🔍 DEA RCA</button>
+  <button data-t="cpt">⏱ Dock CPT</button>
+  <button data-t="fl">💧 Fluid Compliance</button>
+</nav>
+<main>
+  <div class="drop hide" id="drop">
+    <b>Ripple raw files yahan drop karein</b> (ya click karke chunein)<br>
+    <span style="font-size:12px">DEA raw (.xlsx, "raw" sheet) · Dock CPT raw (.csv/.xlsx, ek ya zyada din) · Fluid report (.xlsx) — file type apne aap pehchana jayega</span>
+    <div class="files"><span id="fDEA">DEA</span><span id="fCPT">Dock CPT</span><span id="fFL">Fluid</span><span id="fRCA">DEA RCA</span></div>
+    <input type="file" id="fileIn" multiple accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
+  </div>
+  <div id="view"></div>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// ================= CONFIG (aapke scripts jaisa) =================
+const CFG = {
+  DEA_RED_BPS: 6,            // isse upar bps = laal
+  CPT_DAY_START: '11:30',    // Day shift
+  CPT_DAY_END: '21:45',      // baaki Night
+  FLUID_GOAL_PCT: 0.95,      // isse upar % = laal
+  CPT_DPMO_GOAL: 99,         // isse upar DPMO = laal
+  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },   // har report ka apna node
+  REASONS: ['missort','vpm','virtual_departure','rolled_freight','fc_scan_late','late_departure','reslam'],
+  FLUID_RE: /^(infc\s+)?non\s*fluid[\s_]*in[\s_]*fluid$/i,
+  NON_FLUID_RE: /^(infc\s+)?fluid[\s_]*in[\s_]*non\s*fluid$/i,
+};
+// ================================================================
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const pad=n=>String(n).padStart(2,'0');
+const dKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dLbl=d=>`${pad(d.getDate())} ${MON[d.getMonth()]}`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const $=id=>document.getElementById(id);
+const LS={get:k=>{try{return window.localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{window.localStorage.setItem(k,v);}catch(e){}}};
+const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms);};
+
+function normDay(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date)return dKey(v);
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;}
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  return null;
+}
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,''); const delim=t.split('\n')[0].includes('\t')?'\t':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true; else if(ch===delim){row.push(cur.trim());cur='';}
+    else if(ch==='\n'){row.push(cur.trim());rows.push(row);row=[];cur='';} else if(ch!=='\r')cur+=ch;}
+  if(cur||row.length){row.push(cur.trim());rows.push(row);}
+  return rows;
+}
+
+// ================= Weeks (Sun–Sat, jaise scripts me) =================
+function weeks(anchorKey){
+  const t=new Date(); t.setHours(0,0,0,0);
+  let a=t; if(anchorKey){const x=new Date(anchorKey+'T00:00:00'); if(x<t)a=x;}
+  const cs=new Date(a); cs.setDate(a.getDate()-a.getDay());
+  const mk=(s,n)=>{const days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d);}return{n,days,s:days[0],e:days[6]};};
+  const ps=new Date(cs); ps.setDate(cs.getDate()-7);
+  return [mk(ps,'Previous Week'),mk(cs,'Current Week')];
+}
+const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
+
+// ================= Parsers (raw rows -> model) =================
+// DEA: raw sheet — warehouse_id, total_units, post_slam_missed_units, ship_option_group, pdd, zone, reasons
+function parseDEA(rows){
+  const H=rows[0].map(x=>String(x||'').trim().toLowerCase()), col=n=>H.indexOf(n);
+  const iN=col('warehouse_id'),iT=col('total_units'),iM=col('post_slam_missed_units'),iTy=col('ship_option_group'),iD=col('pdd'),iZ=col('zone');
+  if([iN,iT,iM,iTy,iD].some(i=>i<0))throw new Error('DEA raw columns nahi mile. Headers: '+H.join(' | '));
+  const iR=CFG.REASONS.map(col), agg={}, zoneOf={}, types=new Set();
+  const add=(k,d,ty,t,m,rs)=>{const n=agg[k]||(agg[k]={}),x=n[d]||(n[d]={}),y=x[ty]||(x[ty]={t:0,m:0,r:CFG.REASONS.map(()=>0)});y.t+=t;y.m+=m;rs.forEach((v,j)=>y.r[j]+=v);};
+  let maxD='';
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||!r[iN]||!r[iTy])continue;
+    const d=normDay(r[iD]); if(!d)continue;
+    const g=String(r[iTy]); const ty=/icon/i.test(g)?'Icon':/prem/i.test(g)?'Premium':/stand/i.test(g)?'Standard':null; if(!ty)continue;
+    types.add(ty); if(d>maxD)maxD=d;
+    const t=+r[iT]||0,m=+r[iM]||0,rs=iR.map(k=>k>=0?(+r[k]||0):0);
+    const node=String(r[iN]).trim(), zone=iZ>=0&&r[iZ]?String(r[iZ]).trim().toUpperCase():'OTHER';
+    zoneOf[node]=zone; add(node,d,ty,t,m,rs); add('ALL',d,ty,t,m,rs); add('▣ '+zone,d,ty,t,m,rs);
+  }
+  const zones=[...new Set(Object.values(zoneOf))].sort(), order=[];
+  zones.forEach(z=>{order.push('▣ '+z);Object.keys(zoneOf).filter(n=>zoneOf[n]===z).sort().forEach(n=>order.push(n));});
+  return {agg,order,nodes:Object.keys(zoneOf).sort(),types:['Premium','Standard','Icon'].filter(t=>types.has(t)),maxD};
+}
+// Dock CPT: node, cpt_day, cpt_date (har row = 1 miss), duplicate tracking_id+cpt_date hatao
+function parseCPT(rows){
+  const H=rows[0].map(h=>String(h||'').replace(/^\ufeff/,'').trim()), f=n=>H.findIndex(h=>norm(h)===norm(n));
+  let iN=f('node'); if(iN<0)iN=H.findIndex(h=>/^(site|fc|warehouse|warehouse_id|fc_id|node_id)$/i.test(h));
+  const iDay=f('cpt_day'),iDt=f('cpt_date'),iT=f('tracking_id');
+  if(iN<0||iDay<0||iDt<0)throw new Error('CPT columns (node, cpt_day, cpt_date) nahi mile. Headers: '+H.join(' | '));
+  const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m;}, ds=toMin(CFG.CPT_DAY_START), de=toMin(CFG.CPT_DAY_END);
+  const c={},seen=new Set(),nodes=new Set(),det=[];let maxD='';
+  const xi=['lane'].map(n=>f(n)).filter(i=>i>=0);   // sirf lane extra column
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||r.length<2)continue;
+    const key=iT>=0?r[iT]+'|'+r[iDt]:r.join('|'); if(seen.has(key))continue; seen.add(key);
+    let dt=r[iDt]; if(typeof dt==='number'){const x=new Date(Math.round((dt-25569)*864e5));dt=`${dKey(new Date(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()))} ${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`;}
+    const m=String(dt).match(/(\d{1,2}):(\d{2})/); if(!m)continue;
+    const mins=+m[1]*60+ +m[2], sh=mins>=ds&&mins<=de?'Day':'Night';
+    const d=normDay(r[iDay]); if(!d)continue; if(d>maxD)maxD=d;
+    const n=String(r[iN]).trim(); nodes.add(n);
+    for(const k of [n,'ALL']){const a=c[k]||(c[k]={}),b=a[d]||(a[d]={Day:0,Night:0});b[sh]++;}
+    det.push([n,d,sh,iT>=0?String(r[iT]):'',String(dt),...xi.map(j=>r[j]??'')]);
+  }
+  return {c,nodes:[...nodes].sort(),maxD,det,xh:xi.map(i=>H[i])};
+}
+// Fluid: "Daily Trend" layout — Node | Label | date1 | date2 ...
+function parseFluid(sheets){
+  const pct=c=>{if(c==null||String(c).trim()===''||String(c).trim()==='-')return null;let v=parseFloat(String(c).replace(/[^0-9.\-]/g,''));if(isNaN(v))return null;if(!/%/.test(c)&&v<1)v*=100;return v;};
+  for(const R of sheets){
+    let hi=-1; for(let i=0;i<Math.min(R.length,40);i++)if(R[i].filter(x=>normDay(x)).length>=2){hi=i;break;}
+    if(hi<0)continue;
+    const dc={}; R[hi].forEach((x,c)=>{const k=normDay(x);if(k&&!(k in dc))dc[k]=c;});
+    const first=Math.min(...Object.values(dc)), dates=Object.keys(dc).sort(), rows=[]; let blk=null;
+    for(let i=hi+1;i<R.length;i++){const r=R[i]; const cells=r.slice(0,first).map(x=>String(x).trim()).filter(Boolean); const label=cells[cells.length-1]||'';
+      if(/total/i.test(label)){if(blk)rows.push(blk); blk={node:/^infc/i.test(label)?'INFC':(cells.length>1?cells[0]:''),f:{},n:{},t:{}};
+        dates.forEach(d=>{const v=parseFloat(String(r[dc[d]]).replace(/[^0-9.\-]/g,''));if(!isNaN(v))blk.t[d]=v;});continue;}
+      if(!blk)continue; if(cells.length>1&&!blk.node)blk.node=cells[0];
+      const tg=CFG.FLUID_RE.test(label)?blk.f:CFG.NON_FLUID_RE.test(label)?blk.n:null;
+      if(tg)dates.forEach(d=>{const v=pct(r[dc[d]]);if(v!=null)tg[d]=v;});
+    }
+    if(blk)rows.push(blk); rows.forEach((b,i)=>{if(!b.node)b.node=`Node ${i+1}`;});
+    const has=dates.filter(d=>rows.some(r=>d in r.f||d in r.n));
+    if(rows.length&&has.length)return {rows,dates:has,maxD:has[has.length-1]};
+  }
+  throw new Error('Fluid file me Daily Trend dates / Fluid rows nahi mile');
+}
+
+// ================= State =================
+const S={dea:null,cpt:null,fl:null,ts:{},src:'',tab:'ov',nodes:(()=>{try{return Object.assign({},CFG.DEFAULT_NODE,JSON.parse(LS.get('rd-nodes')||'{}'));}catch(e){return {...CFG.DEFAULT_NODE};}})()};
+function save(){const o={dea:S.dea,cpt:S.cpt,fl:S.fl,rca:S.rca,ts:S.ts,src:S.src,ob:S.ob};try{window.localStorage.setItem('rd-model',JSON.stringify(o));}catch(e){try{LS.set('rd-model',JSON.stringify({...o,cpt:S.cpt&&{...S.cpt,det:null}}));}catch(e2){}}}
+function load(){try{const x=JSON.parse(LS.get('rd-model')||'null');if(x)Object.assign(S,x);}catch(e){}}
+
+// ================= Helpers for view =================
+const bpsOf=x=>x&&x.t?x.m/x.t*1e4:null;
+const fB=v=>v==null?'–':v.toFixed(1);
+const bCls=v=>v==null?'f':v>CFG.DEA_RED_BPS?'r':v===0?'g':'';
+const fP=v=>v==null?'–':v.toFixed(2)+'%';
+const pCls=v=>v==null?'f':v>CFG.FLUID_GOAL_PCT?'r':'g';
+function delta(c,p,unit,dec=1){if(c==null||p==null)return '<span style="color:#565959">— vs prev</span>';const df=c-p;
+  return `<span class="${df>0?'up':'dn'}">${df>0?'▲':df<0?'▼':'■'} ${Math.abs(df).toFixed(dec)}${unit}</span> <span style="color:#565959">vs prev week</span>`;}
+function deltaPct(c,p){if(!p)return '<span style="color:#565959">— vs prev</span>';const x=Math.round((c-p)/p*100);
+  return `<span class="${x>0?'up':'dn'}">${x>0?'▲':x<0?'▼':'■'} ${Math.abs(x)}%</span> <span style="color:#565959">vs prev week</span>`;}
+const future=d=>d>TODAY;
+function head(W,first,extra='Week'){
+  let h1=`<tr><th rowspan="2" style="text-align:left;left:0;z-index:3">${first}</th>`,h2='<tr class="h2">';
+  W.forEach((w,i)=>{h1+=`<th colspan="8" class="wk${i}">${w.n} <span style="font-weight:400;font-size:11px">(${dLbl(w.s)} – ${dLbl(w.e)})</span></th>`;
+    w.days.forEach(d=>h2+=`<th>${pad(d.getDate())}<br><small>${DOW[d.getDay()]}</small></th>`); h2+=`<th>${extra}</th>`;});
+  return h1+'</tr>'+h2+'</tr>';
+}
+
+// ---- DEA ----
+function deaCell(D,nd,d,ty){const x=((D.agg[nd]||{})[dKey(d)]||{});if(ty!=='All')return x[ty];const o={t:0,m:0};D.types.forEach(t=>{if(x[t]){o.t+=x[t].t;o.m+=x[t].m;}});return o.t?o:null;}
+function deaWeek(D,nd,w,ty){const o={t:0,m:0,r:CFG.REASONS.map(()=>0)};w.days.forEach(d=>(ty==='All'?D.types:[ty]).forEach(t=>{const x=((D.agg[nd]||{})[dKey(d)]||{})[t];if(x){o.t+=x.t;o.m+=x.m;x.r.forEach((v,k)=>o.r[k]+=v);}}));return o;}
+function viewDEA(full){
+  const D=S.dea; if(!D)return emptyMsg('DEA');
+  const W=weeks(D.maxD), nd=D.agg[S.nodes.dea]?S.nodes.dea:'ALL', T=[...D.types,'All'];
+  const lb=t=>t==='Premium'?'⭐ Premium':t==='Standard'?'📦 Standard':t==='Icon'?'💎 Icon':'Total';
+  let h=`<div class="kpis">${T.map(t=>{const c=bpsOf(deaWeek(D,nd,W[1],t)),p=bpsOf(deaWeek(D,nd,W[0],t));
+    return `<div class="kpi ${c==null?'':c>CFG.DEA_RED_BPS?'bad':'good'}"><div class="l">DEA ${lb(t)} — Current Week</div><div class="v ${bCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fB(c)} <small>bps</small></div>
+    <div class="d">${delta(c,p,' bps')}</div><div class="pw">Previous Week: <b>${fB(p)} bps</b> · Node: ${esc(nd)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  // Daily trend for selected node
+  h+=`<div class="sec">Daily Trend — ${esc(nd)}${D.till?` <span style="color:#c45500">· Data till: ${esc(D.till)}</span>`:''} <span class="legend">laal = ${CFG.DEA_RED_BPS} bps se upar</span></div><div class="wrap"><table>${head(W,'Type (bps)')}`;
+  T.forEach(t=>{h+=`<tr class="${t==='All'?'tot':''}"><td class="lbl">${lb(t)}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)||(D.till&&dKey(d)>D.till)){h+='<td class="f">·</td>';return;}const x=t==='All'?deaCell(D,nd,d,'All'):deaCell(D,nd,d,t),b=bpsOf(x);h+=`<td class="${bCls(b)}" title="${x?x.m+' miss / '+x.t+' units':''}">${fB(b)}</td>`;});const b=bpsOf(deaWeek(D,nd,w,t));h+=`<td class="wkc ${bCls(b)}">${fB(b)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  // Node-wise
+  h+=`<div class="sec">Node-wise — Week bps (Previous vs Current)</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th>${W.map((w,i)=>`<th colspan="${T.length}" class="wk${i}">${w.n}</th>`).join('')}<th rowspan="2">Δ Total</th><th rowspan="2">Miss units (Cur)</th></tr><tr class="h2">${W.map(()=>T.map(t=>`<th>${t==='All'?'Total':t}</th>`).join('')).join('')}</tr>`;
+  ['ALL',...D.order].forEach(n=>{const z=n.startsWith('▣'),cls=n==='ALL'?'tot':z?'zone':'';
+    h+=`<tr class="${cls}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td>`;
+    W.forEach(w=>T.forEach(t=>{const b=bpsOf(deaWeek(D,n,w,t));h+=`<td class="${bCls(b)}">${fB(b)}</td>`;}));
+    const c=bpsOf(deaWeek(D,n,W[1],'All')),p=bpsOf(deaWeek(D,n,W[0],'All'));
+    h+=`<td>${c==null||p==null?'–':`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(c-p).toFixed(1)}</span>`}</td><td>${deaWeek(D,n,W[1],'All').m.toLocaleString('en-IN')}</td></tr>`;});
+  h+='</table></div>';
+  // Reasons
+  const R=deaWeek(D,nd,W[1],'All').r, Rp=deaWeek(D,nd,W[0],'All').r, mx=Math.max(1,...R,...Rp);
+  h+=`<div class="sec">Miss Reasons — ${esc(nd)} (units) <span class="legend"><i style="background:#9aa7b4"></i>Prev <i style="background:#146eb4"></i>Current</span></div><div class="card">`;
+  CFG.REASONS.forEach((r,k)=>{h+=`<div class="bar"><div class="n" style="width:130px">${r}</div><div class="t"><i class="" style="width:${Rp[k]/mx*100}%;background:#9aa7b4;height:50%"></i><i style="width:${R[k]/mx*100}%;height:50%"></i></div><div class="v">${Rp[k]} → <b>${R[k]}</b></div></div>`;});
+  return h+'</div>';
+}
+// ---- CPT ----
+function cptVal(C,nd,d,sh){const x=((C.c[nd]||{})[dKey(d)]);if(!x)return 0;return sh==='Total'?x.Day+x.Night:x[sh];}
+const cptW=(C,nd,w,sh)=>w.days.reduce((a,d)=>a+cptVal(C,nd,d,sh),0);
+// ---- FCLM Inbound volume (collector laata hai) ----
+const obv=(nd,d)=>((S.ob||{})[nd]||{})[dKey(d)];
+const obW=(nd,w)=>{let s=0,n=0;w.days.forEach(d=>{const v=obv(nd,d);if(v!=null&&!future(d)){s+=v;n++;}});return n?s:null;};
+const dpmo=(m,v)=>v?Math.round(m/v*1e6):null;
+const dCls=v=>v==null?'f':v<=CFG.CPT_DPMO_GOAL?'g':'r';
+const fN=v=>v==null?'–':Number(v).toLocaleString('en-IN');
+function avgDpmo(C,nd,w){const a=w.days.filter(d=>!future(d)&&obv(nd,d)).map(d=>dpmo(cptVal(C,nd,d,'Total'),obv(nd,d)));return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;}
+let obAsked='';
+function askOB(nd){
+  if(!S.cpt||nd==='ALL')return;
+  const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const need=days.filter(k=>obv(nd,new Date(k+'T00:00:00'))==null);
+  const sig=nd+need.join();
+  if(!need.length||obAsked===sig)return; obAsked=sig;
+  const msg={type:'rd-fclm',node:nd,days:need};
+  window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
+  S.obState='loading';
+}
+function viewCPT(full){
+  const C=S.cpt; if(!C)return emptyMsg('Dock CPT');
+  const W=weeks(C.maxD), nd=C.c[S.nodes.cpt]?S.nodes.cpt:'ALL';
+  const k=(l,c,p,cls='')=>`<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${c.toLocaleString('en-IN')}</div><div class="d">${deltaPct(c,p)}</div><div class="pw">Previous Week: <b>${p.toLocaleString('en-IN')}</b> · Node: ${esc(nd)}</div></div>`;
+  const ct=cptW(C,nd,W[1],'Total'),pt=cptW(C,nd,W[0],'Total');
+  askOB(nd);
+  const cOB=obW(nd,W[1]),pOB=obW(nd,W[0]),cD=dpmo(ct,cOB),pD=dpmo(pt,pOB),cA=avgDpmo(C,nd,W[1]),pA=avgDpmo(C,nd,W[0]);
+  const obMsg=nd==='ALL'?'Node chunein':S.obErr?S.obErr:S.obState==='loading'?'⏳ FCLM se load...':'FCLM data nahi';
+  const dk=(l,c,p,isD)=>`<div class="kpi ${isD&&c!=null?(c<=CFG.CPT_DPMO_GOAL?'good':'bad'):''}"><div class="l">${l}</div><div class="v ${isD?dCls(c):''}" style="display:inline-block;padding:0 6px;border-radius:5px">${c==null?`<span style="font-size:13px;color:#565959;font-weight:400">${obMsg}</span>`:fN(c)}</div><div class="d">${c!=null&&p!=null?(isD?delta(c,p,'',0):deltaPct(c,p)):''}</div><div class="pw">Previous Week: <b>${fN(p)}</b>${isD?' · Goal ≤ '+CFG.CPT_DPMO_GOAL:''}</div></div>`;
+  let h=`<div class="kpis">${k('Dock CPT Misses — Current Week',ct,pt,ct>pt?'bad':'good')}${k('☀ Day Shift ('+CFG.CPT_DAY_START+'–'+CFG.CPT_DAY_END+')',cptW(C,nd,W[1],'Day'),cptW(C,nd,W[0],'Day'))}${k('🌙 Night Shift',cptW(C,nd,W[1],'Night'),cptW(C,nd,W[0],'Night'))}${dk('📊 Week DPMO (Current)',cD,pD,true)}${dk('Avg DPMO / Day',cA,pA,true)}${dk('📥 Inbound Volume (FCLM)',cOB,pOB,false)}</div>`;
+  if(!full)return h;
+  const mx=Math.max(1,...W.flatMap(w=>w.days.map(d=>cptVal(C,nd,d,'Total'))));
+  const heat=v=>v?`background:rgba(209,50,18,${Math.min(.85,.12+v/mx*.7)});color:${v/mx>.55?'#fff':'#111'};font-weight:700`:'';
+  h+=`<div class="sec">Daily — ${esc(nd)} (Day / Night)</div><div class="wrap"><table>${head(W,'Shift','Total')}`;
+  ['Day','Night','Total'].forEach(sh=>{h+=`<tr class="${sh==='Total'?'tot':''}"><td class="lbl">${sh==='Day'?'☀ Day':sh==='Night'?'🌙 Night':'Total'}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=cptVal(C,nd,d,sh);h+=`<td style="${sh!=='Total'?heat(v):''}">${v||'–'}</td>`;});h+=`<td class="wkc">${cptW(C,nd,w,sh)}</td>`;});h+='</tr>';});
+  h+=`<tr><td class="lbl">📥 Inbound (FCLM)</td>`;W.forEach(w=>{w.days.forEach(d=>{h+=future(d)?'<td class="f">·</td>':`<td>${fN(obv(nd,d))}</td>`;});h+=`<td class="wkc">${fN(obW(nd,w))}</td>`;});h+='</tr>';
+  h+=`<tr class="tot"><td class="lbl">DPMO</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=dpmo(cptVal(C,nd,d,'Total'),obv(nd,d));h+=`<td class="${dCls(v)}">${fN(v)}</td>`;});const v=dpmo(cptW(C,nd,w,'Total'),obW(nd,w));h+=`<td class="wkc ${dCls(v)}">${fN(v)}</td>`;});h+='</tr>';
+  h+='</table></div>';
+  // chart
+  h+=`<div class="sec">Trend <span class="legend"><i style="background:#146eb4"></i>Day <i style="background:#232f3e"></i>Night</span></div><div class="card"><div class="chart">`;
+  const days=W.flatMap(w=>w.days);
+  days.forEach(d=>{const a=cptVal(C,nd,d,'Day'),b=cptVal(C,nd,d,'Night');h+=`<div class="c">${future(d)?'':a+b}<div class="b stack" style="height:${(a+b)/mx*100}%"><div style="flex:${b};background:#232f3e;border-radius:4px 4px 0 0"></div><div style="flex:${a};background:#146eb4"></div></div></div>`;});
+  h+=`</div><div class="lab">${days.map(d=>`<div>${pad(d.getDate())}<br>${DOW[d.getDay()][0]}</div>`).join('')}</div></div>`;
+  // node-wise
+  h+=`<div class="sec">Node-wise — Weekly Misses</div><div class="wrap"><table><tr><th style="text-align:left;left:0;z-index:3">Node</th><th class="wk0">Prev Day</th><th class="wk0">Prev Night</th><th class="wk0">Prev Total</th><th class="wk1">Cur Day</th><th class="wk1">Cur Night</th><th class="wk1">Cur Total</th><th>Δ %</th></tr>`;
+  ['ALL',...C.nodes].sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:cptW(C,b,W[1],'Total')-cptW(C,a,W[1],'Total')).forEach(n=>{
+    const c=cptW(C,n,W[1],'Total'),p=cptW(C,n,W[0],'Total');
+    h+=`<tr class="${n==='ALL'?'tot':''}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td><td>${cptW(C,n,W[0],'Day')}</td><td>${cptW(C,n,W[0],'Night')}</td><td class="wkc">${p}</td><td>${cptW(C,n,W[1],'Day')}</td><td>${cptW(C,n,W[1],'Night')}</td><td class="wkc">${c}</td><td>${p?`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(Math.round((c-p)/p*100))}%</span>`:'–'}</td></tr>`;});
+  h+='</table></div>';
+  h+=trackTable(C,nd,W);
+  return h;
+}
+// ---- Tracking ID table ----
+const TT={q:'',day:'',sh:'',lim:200};
+function trackTable(C,nd,W){
+  if(!C.det)return '<div class="sec">CPT Miss — Tracking IDs</div><div class="empty">Tracking detail ke liye Ripple se dobara Refresh karein</div>';
+  const days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const q=TT.q.toLowerCase();
+  const L=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&(!TT.day||r[1]===TT.day)&&(!TT.sh||r[2]===TT.sh)&&days.includes(r[1])&&(!q||r.join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>a[4]<b[4]?1:-1);
+  const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date','lane'];
+  let h=`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows</span></div>
+  <div class="ctrl" style="margin-bottom:8px">
+    <input id="ttQ" placeholder="🔍 Tracking ID / lane / kuch bhi search" value="${esc(TT.q)}" style="padding:7px 10px;border:1px solid #c5ccd3;border-radius:6px;min-width:280px">
+    <select id="ttD"><option value="">Saare din</option>${days.slice().reverse().map(d=>`<option ${d===TT.day?'selected':''}>${d}</option>`).join('')}</select>
+    <select id="ttS"><option value="">Day + Night</option><option ${TT.sh==='Day'?'selected':''}>Day</option><option ${TT.sh==='Night'?'selected':''}>Night</option></select>
+    <button class="btn" id="ttX">⬇ Tracking IDs Excel</button>
+  </div>
+  <div class="wrap" style="max-height:520px"><table><tr>${cols.map(c=>`<th style="text-align:left">${esc(c)}</th>`).join('')}</tr>`;
+  L.slice(0,TT.lim).forEach(r=>{h+=`<tr>${r.slice(0,6).map((v,i)=>`<td style="text-align:left${i===3?';font-family:monospace;font-weight:700':''}">${esc(v)}</td>`).join('')}</tr>`;});
+  h+='</table></div>';
+  if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Aur dikhao (${(L.length-TT.lim).toLocaleString('en-IN')} baaki)</button></div>`;
+  setTimeout(()=>{
+    const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');n.focus();n.setSelectionRange(n.value.length,n.value.length);},350);};}
+    $('ttD')&&($('ttD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
+    $('ttS')&&($('ttS').onchange=e=>{TT.sh=e.target.value;TT.lim=200;render();});
+    $('ttM')&&($('ttM').onclick=()=>{TT.lim+=500;render();});
+    $('ttX')&&($('ttX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([cols,...L.map(r=>r.slice(0,6))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CPT Tracking IDs');XLSX.writeFile(wb,`CPT_Miss_TrackingIDs_${nd}_${dKey(new Date())}.xlsx`);});
+  },0);
+  return h;
+}
+// ---- Fluid ----
+function flWeek(r,k,w){let a=0,b=0,c=0,n=0;w.days.forEach(d=>{const x=r[k][dKey(d)];if(x==null)return;const t=r.t[dKey(d)];if(t){a+=x*t;b+=t;}c+=x;n++;});return b?a/b:n?c/n:null;}
+function flRow(){const F=S.fl;if(!F)return null;return F.rows.find(r=>r.node===S.nodes.fl)||F.rows.find(r=>r.node==='INFC')||F.rows[0];}
+function viewFL(full){
+  const F=S.fl; if(!F)return emptyMsg('Fluid Compliance');
+  const W=weeks(F.maxD), R=flRow();
+  const TY=[['f','💧 Non Fluid in Fluid'],['n','📦 Fluid in Non Fluid']];
+  let h=`<div class="kpis">${TY.map(([k,l])=>{const c=flWeek(R,k,W[1]),p=flWeek(R,k,W[0]);
+    return `<div class="kpi ${c==null?'':c>CFG.FLUID_GOAL_PCT?'bad':'good'}"><div class="l">${l} — Current Week</div><div class="v ${pCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fP(c)}</div><div class="d">${delta(c,p,'%',2)}</div><div class="pw">Previous Week: <b>${fP(p)}</b> · Goal ≤ ${CFG.FLUID_GOAL_PCT}% · ${esc(R.node)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  h+=`<div class="sec">Daily — ${esc(R.node)} <span class="legend">laal = ${CFG.FLUID_GOAL_PCT}% se upar</span></div><div class="wrap"><table>${head(W,'Type (%)')}`;
+  TY.forEach(([k,l])=>{h+=`<tr><td class="lbl">${l}</td>`;W.forEach(w=>{w.days.forEach(d=>{const v=R[k][dKey(d)];h+=future(d)?'<td class="f">·</td>':`<td class="${pCls(v)}">${fP(v)}</td>`;});const v=flWeek(R,k,w);h+=`<td class="wkc ${pCls(v)}">${fP(v)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  h+=`<div class="sec">Node-wise — Weekly Compliance</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th><th colspan="2" class="wk0">Previous Week</th><th colspan="2" class="wk1">Current Week</th></tr><tr class="h2"><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th></tr>`;
+  F.rows.forEach(r=>{h+=`<tr class="${r.node==='INFC'?'tot':''}"><td class="lbl">${esc(r.node)}</td>`;W.forEach(w=>['f','n'].forEach(k=>{const v=flWeek(r,k,w);h+=`<td class="${pCls(v)}">${fP(v)}</td>`;}));h+='</tr>';});
+  return h+'</table></div>';
+}
+function emptyMsg(n){return `<div class="empty">${n} ka data abhi nahi hai. <b>🔄 Ripple se Refresh</b> dabayein ya <b>📂 Upload</b> se file daalein.</div>`;}
+
+// ---- Overview ----
+function viewOV(){
+  if(!S.dea&&!S.cpt&&!S.fl&&!S.rca)return `<div class="empty" style="padding:60px"><div style="font-size:40px">📊</div><h2 style="color:#232f3e">Ripple Compliance Dashboard</h2>
+   <p><b>Option 1:</b> "Ripple Data Collector" userscript install karke <b>🔄 Ripple se Refresh</b> dabayein — teeno reports Ripple se khud aa jayengi.</p>
+   <p><b>Option 2:</b> <b>📂 Upload</b> dabakar Ripple ki raw files drop karein.</p></div>`;
+  let h='<div class="sec">🚚 DEA Miss</div>'+viewDEA(false)+'<div class="sec">🔍 DEA RCA — Pivot</div>'+viewRCA(false)+'<div class="sec">⏱ Dock CPT Misses</div>'+viewCPT(false)+'<div class="sec">💧 Fluid / Non-Fluid Compliance</div>'+viewFL(false);
+  // Top offenders
+  h+='<div class="sec">Is hafte ke Top Nodes (sabse kharab)</div><div class="grid3">';
+  if(S.dea){const D=S.dea,W=weeks(D.maxD);const L=D.nodes.map(n=>({n,v:bpsOf(deaWeek(D,n,W[1],'All'))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>DEA Miss (bps)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.DEA_RED_BPS?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(1)}</div></div>`).join('')||'–'}</div>`;}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD);const L=C.nodes.map(n=>({n,v:cptW(C,n,W[1],'Total')})).filter(x=>x.v).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Dock CPT Misses</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="r2" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v}</div></div>`).join('')||'Koi miss nahi 🎉'}</div>`;}
+  if(S.fl){const F=S.fl,W=weeks(F.maxD);const L=F.rows.filter(r=>r.node!=='INFC').map(r=>({n:r.node,v:flWeek(r,'f',W[1])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(CFG.FLUID_GOAL_PCT,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Non Fluid in Fluid (%)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.FLUID_GOAL_PCT?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(2)}%</div></div>`).join('')||'–'}</div>`;}
+  return h+'</div>';
+}
+
+// ================= DEA RCA (original DEA RCA script ki tables — bilkul same) =================
+const RCA_COLS=['week','pdd','tracking_id','Fluid/Non-Fluid','FC Controllable/FC Non-Controllable','ob_lane','ship_option_group','route','lane2','Missshort Lane','Remarks','bucket','sub_bucket','parent_container_label'];
+const RCA_CSS=`<style>
+   #rca-panel .hd{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#232f3e;color:#fff;padding:12px 18px;border-radius:12px 12px 0 0}
+   #rca-panel .hd select{padding:5px 10px;border-radius:6px;border:0;font-weight:600}
+   #rca-panel .xb{background:#c40000;color:#fff;border:0;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:700}
+   #rca-panel .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:14px 16px 4px}
+   #rca-panel .k{background:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-top:4px solid #37475a}
+   #rca-panel .k .l{font-size:11px;color:#565959;text-transform:uppercase;font-weight:700;letter-spacing:.4px}
+   #rca-panel .k .v{font-size:26px;font-weight:800;margin-top:2px} #rca-panel .k .s{font-size:11.5px;color:#565959}
+   #rca-panel .sec{font-size:14px;font-weight:800;margin:14px 16px 8px;padding-left:8px;border-left:4px solid #ff9900;color:#232f3e}
+   #rca-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:0 16px}
+   #rca-panel .cd{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+   #rca-panel .cd h4{margin:0;padding:9px 14px;background:#37475a;color:#fff;font-size:13px;display:flex;justify-content:space-between}
+   #rca-panel .cd table{width:100%;border-collapse:collapse}
+   #rca-panel .cd td{padding:7px 14px;border-bottom:1px solid #eef0f0;font-size:12.5px;background:#fff!important}
+   #rca-panel .cd tr.gt td{background:#eef1f4!important}
+   #rca-panel .cd td.n{text-align:right;font-weight:700;width:52px} #rca-panel .cd td.p{text-align:right;color:#565959;width:52px;font-size:11.5px}
+   #rca-panel .cd tr.gt td{background:#eef1f4;font-weight:800;border-top:2px solid #c5ccd3}
+   #rca-panel .bar{height:7px;border-radius:4px;margin-top:4px;background:#eef0f0;overflow:hidden} #rca-panel .bar i{display:block;height:100%;border-radius:4px}
+   #rca-panel .mx{border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08);white-space:nowrap}
+   #rca-panel .mx th{background:#37475a;color:#fff;padding:7px 10px;font-weight:600;position:sticky;top:0}
+   #rca-panel .mx td{padding:6px 10px;border-bottom:1px solid #eef0f0;text-align:center}
+   #rca-panel .mx td.lb{text-align:left;font-weight:700} #rca-panel .mx tr.grp td{background:#f7f8fa;font-weight:800}
+   #rca-panel .mx tr.gt td{background:#232f3e;color:#fff;font-weight:800}
+   #rca-panel .raw{border-collapse:collapse;background:#fff;white-space:nowrap;font-size:12px}
+   #rca-panel .raw th{background:#37475a;color:#fff;padding:6px 9px;position:sticky;top:0;font-weight:600}
+   #rca-panel .raw td{padding:5px 9px;border-bottom:1px solid #eef0f0} #rca-panel .raw tr:nth-child(even) td{background:#fafbfc}
+   #rca-panel .tg{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+  </style>`;
+const rcaCnt=(rows,k)=>Object.entries(rows.reduce((m,r)=>{const v=r[k]==null||r[k]===''?'(blank)':String(r[k]);m[v]=(m[v]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
+function rcaDates(rows){
+  const out=[];const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-2);const st=new Date(t);st.setDate(t.getDate()-t.getDay());
+  for(let i=0;i<7;i++){const d=new Date(st);d.setDate(st.getDate()+i);out.push(dKey(d));}
+  rows.forEach(r=>{const d=String(r.pdd||'').slice(0,10);if(d&&!out.includes(d))out.push(d);});
+  return out.sort();
+}
+function rcaMatrix(rs,ds){
+  const C='FC Controllable/FC Non-Controllable',T=rs.length||1;
+  const row=(lbl,f,cls,pl)=>{const x=rs.filter(f);
+    return `<tr class="${cls}"><td class="lb" style="padding-left:${pl}px">${lbl}</td>${ds.map(d=>{const n=x.filter(r=>String(r.pdd||'').slice(0,10)===d).length;return `<td>${n||''}</td>`;}).join('')}<td><b>${x.length}</b></td><td>${(x.length/T*100).toFixed(1)}</td></tr>`;};
+  let h=`<table class="mx" style="width:100%"><tr><th style="text-align:left">Controllable / Remarks</th>${ds.map(d=>`<th>${d}</th>`).join('')}<th>Total</th><th>%</th></tr>`;
+  ['FC Controllable','FC Non-Controllable'].forEach(g=>{
+    if(!rs.some(r=>r[C]===g))return;
+    h+=row(esc(g),r=>r[C]===g,'grp',10);
+    rcaCnt(rs.filter(r=>r[C]===g),'Remarks').forEach(([rm])=>h+=row(esc(rm),r=>r[C]===g&&String(r.Remarks)===rm,'',28));
+  });
+  return h+row('Grand Total',()=>true,'gt',10)+'</table>';
+}
+function viewRCA(full){
+  const R=S.rca; if(!R||!R.rows||!R.rows.length)return emptyMsg('DEA RCA')+(full?'<div style="text-align:center;margin-top:10px"><button class="btn o" id="rcaRun">🔍 DEA RCA chalao</button></div>':'');
+  const rows=R.rows, week=R.week||'', dates=rcaDates(rows), f=S.rcaPdd||'ALL';
+  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f), T=rs.length||1, ds=f==='ALL'?dates:[f];
+  if(!full)return `<div id="rca-panel" style="background:none">${RCA_CSS}<div style="overflow:auto">${rcaMatrix(rs,ds)}</div></div>`;
+  const sum=(k,t)=>{const l=rcaCnt(rs,k);
+    return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
+  const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
+  return `<div id="rca-panel" style="background:#f3f5f7;border-radius:12px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
+   <div class="hd"><b style="font-size:17px">🔍 Post Slam DEA Miss — RCA <span style="font-weight:400;font-size:12px;color:#c8d1db">Week ${esc(week)}</span></b>
+    <span style="display:flex;gap:8px;align-items:center">pdd <select id="rca-pdd"><option value="ALL">(All)</option>${dates.map(opt).join('')}</select>
+    <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">⬇ Base File</button>
+    <button id="rca-dls" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">⬇ Summary</button>
+    <button id="rcaRun" style="background:#fff;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">🔄 RCA chalao</button></span></div>
+   <div class="sec">📊 Pivot</div><div style="padding:0 16px;overflow:auto">${rcaMatrix(rs,ds)}</div>
+   <div class="sec">📋 Summary — Week ${esc(week)} · Total miss ${rs.length}</div>
+   <div class="grid">${sum('Remarks','Remarks')}${sum('FC Controllable/FC Non-Controllable','Controllable')}${sum('Fluid/Non-Fluid','Fluid')}${sum('bucket','Bucket')}${sum('Missshort Lane','Missshort Lane')}${sum('ob_lane','Lane (ob_lane)')}</div>
+   <div class="sec" style="display:flex;align-items:center;gap:10px">📄 RCA — <span id="rca-rn">${rs.length}</span> rows
+     <span style="font-size:12px;font-weight:600;margin-left:12px">PDD</span>
+     <select id="rca-pdd2" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600"><option value="ALL">(All)</option>${dates.map(d=>`<option>${d}</option>`).join('')}</select></div>
+   <div style="margin:0 16px;overflow:auto;max-height:55vh;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)"><table class="raw">
+     <tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>
+     <tr class="flt">${cols.map((c,i)=>`<th style="top:31px;background:#4a5b6e;padding:3px 4px"><select data-i="${i}" style="width:100%;min-width:80px;font-size:11px;padding:2px;border-radius:4px;border:0"><option value="__ALL">(All)</option>${[...new Set(rs.map(r=>String(r[c]??'')))].sort().map(v=>`<option value="${esc(v)}">${esc(v||'(blank)')}</option>`).join('')}</select></th>`).join('')}</tr>
+     <tbody id="rca-rb"></tbody></table></div></div>`;
+}
+function rcaWire(){
+  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent===window){toast('GitHub page se RCA nahi chal sakta — Ripple par "DEA RCA" button chalayein, phir RCA file 📂 Upload se daalein',8000);return;}window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA Ripple par chal raha hai… khatam hote hi yahan aa jayega',6000);};
+  const p=document.getElementById('rca-panel'); if(!p||!S.rca||!$('rca-pdd'))return;
+  const rows=S.rca.rows, week=S.rca.week||'', cols=RCA_COLS, f=S.rcaPdd||'ALL';
+  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f);
+  $('rca-pdd').onchange=e=>{S.rcaPdd=e.target.value;render();};
+  const rb=$('rca-rb'), s2=$('rca-pdd2'), fsel=[...p.querySelectorAll('tr.flt select')];
+  const drawRows=()=>{const v=s2.value;const act=fsel.filter(x=>x.value!=='__ALL').map(x=>[cols[+x.dataset.i],x.value]);
+    const rr=rs.filter(r=>(v==='ALL'||String(r.pdd||'').slice(0,10)===v)&&act.every(([c,val])=>String(r[c]??'')===val));
+    fsel.forEach(x=>x.style.background=x.value!=='__ALL'?'#ffd480':'#fff');
+    $('rca-rn').textContent=rr.length; rb.innerHTML=rr.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')}</tr>`).join('');};
+  s2.onchange=drawRows; fsel.forEach(x=>x.onchange=drawRows); drawRows();
+  $('rca-dlb').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rs,{header:cols}),'RCA');XLSX.writeFile(wb,`DEA_RCA_Base_${week}.xlsx`);};
+  $('rca-dls').onclick=()=>{
+    const days=f==='ALL'?rcaDates(rows):[f], C='FC Controllable/FC Non-Controllable', T=rs.length||1;
+    const line=(lbl,x)=>[lbl,...days.map(d=>x.filter(r=>String(r.pdd||'').slice(0,10)===d).length||''),x.length,+(x.length/T*100).toFixed(1)];
+    const PV=[[`DEA RCA — Week ${week}`],[],['Controllable / Remarks',...days,'Total','%']];
+    ['FC Controllable','FC Non-Controllable'].forEach(g=>{const gr=rs.filter(r=>r[C]===g);if(!gr.length)return;PV.push(line(g,gr));rcaCnt(gr,'Remarks').forEach(([rm])=>PV.push(line('    '+rm,gr.filter(r=>String(r.Remarks)===rm))));});
+    PV.push(line('Grand Total',rs));
+    const SM=[[`DEA RCA Summary — Week ${week}`],['Total miss',rs.length],[]];
+    [['Remarks','Remarks'],['Controllable',C],['Fluid','Fluid/Non-Fluid'],['Bucket','bucket'],['Missshort Lane','Missshort Lane'],['Lane (ob_lane)','ob_lane']].forEach(([t,k])=>{SM.push([t,'Count','%']);rcaCnt(rs,k).forEach(([v,n])=>SM.push([v,n,+(n/T*100).toFixed(1)]));SM.push(['Total',rs.length,100],[]);});
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(PV),'Pivot');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(SM),'Summary');XLSX.writeFile(wb,`DEA_RCA_Summary_${week}.xlsx`);};
+}
+
+function render(){
+  const fill=(id,key,list,allLbl)=>{const el=$(id);if(!el)return;const cur=S.nodes[key];
+    el.innerHTML=(allLbl?`<option value="ALL">${allLbl}</option>`:'')+list.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+    if(list.includes(cur))el.value=cur;else if(allLbl)el.value='ALL';};
+  fill('nDEA','dea',S.dea?S.dea.nodes:[CFG.DEFAULT_NODE.dea],'All Nodes');
+  fill('nCPT','cpt',S.cpt?S.cpt.nodes:[CFG.DEFAULT_NODE.cpt],'All Nodes');
+  fill('nFL','fl',S.fl?S.fl.rows.map(r=>r.node):[CFG.DEFAULT_NODE.fl],'');
+  const ts=Object.entries(S.ts).map(([k,v])=>`${k.toUpperCase()}: ${new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`).join(' · ');
+  $('sub').textContent=(ts?'Updated — '+ts:'DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance')+(S.src?` (${S.src})`:'');
+  $('fDEA').className=S.dea?'ok':''; $('fCPT').className=S.cpt?'ok':''; $('fFL').className=S.fl?'ok':''; if($('fRCA'))$('fRCA').className=S.rca?'ok':'';
+  try{$('view').innerHTML={ov:viewOV,dea:()=>viewDEA(true),rca:()=>viewRCA(true),cpt:()=>viewCPT(true),fl:()=>viewFL(true)}[S.tab]();}
+  catch(e){console.error(e);$('view').innerHTML=`<div class="empty">Error: ${esc(e.message)}</div>`;}
+  try{rcaWire();}catch(e){}
+}
+
+// ================= Upload =================
+async function readFile(f){
+  const buf=await f.arrayBuffer(), h=new Uint8Array(buf.slice(0,2));
+  if(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)){
+    const wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true,dense:true});
+    return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}));
+  }
+  return [{name:'csv',rows:parseCSV(new TextDecoder().decode(buf))}];
+}
+function detect(sheets){
+  for(const s of sheets){const H=(s.rows[0]||[]).map(x=>norm(x));
+    if(H.includes('remarks')&&H.includes('missshortlane')){const hd=s.rows[0];return{type:'rca',rows:s.rows.slice(1).map(r=>Object.fromEntries(hd.map((k,i)=>[k,r[i] instanceof Date?dKey(r[i]):r[i]])))};}
+    if(H.includes('postslammissedunits'))return{type:'dea',rows:s.rows};
+    if(H.includes('cptdate')&&H.includes('cptday'))return{type:'cpt',rows:s.rows};}
+  const txt=sheets.map(s=>s.rows.slice(0,200).map(r=>r.join(' ')).join(' ')).join(' ');
+  if(/fluid/i.test(txt))return{type:'fl',sheets:sheets.map(s=>s.rows.map(r=>r.map(c=>c instanceof Date?dKey(c):c)))};
+  return null;
+}
+async function handleFiles(list){
+  const cptRows=[];let n=0;
+  for(const f of list){
+    try{const d=detect(await readFile(f));
+      if(!d){toast(`"${f.name}" pehchani nahi gayi`);continue;}
+      if(d.type==='dea'){S.dea=parseDEA(d.rows);S.ts.dea=Date.now();n++;}
+      if(d.type==='rca'){S.rca={rows:d.rows,week:(d.rows[0]||{}).week||'',t:Date.now()};S.ts.rca=Date.now();n++;}
+      if(d.type==='cpt'){cptRows.length?cptRows.push(...d.rows.slice(1)):cptRows.push(...d.rows);}
+      if(d.type==='fl'){S.fl=parseFluid(d.sheets);S.ts.fl=Date.now();n++;}
+    }catch(e){console.error(e);toast(f.name+': '+e.message,6000);}
+  }
+  if(cptRows.length){try{S.cpt=parseCPT(cptRows);S.ts.cpt=Date.now();n++;}catch(e){toast(e.message,6000);}}
+  S.src='upload'; save(); render(); if(n)toast(`✅ ${n} report load ho gayi`);
+}
+// ================= Ripple Collector bridge =================
+// Userscript is page par "rd-data" bhejti hai (window.postMessage)
+window.addEventListener('message',ev=>{
+  const m=ev.data; if(!m||typeof m!=='object')return;
+  if(m.type==='rd-hello'){$('conn').textContent='Collector: connected ✅';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-status'){$('refresh').textContent='⏳ '+m.text;$('refresh').disabled=true;}
+  if(m.type==='rd-error'){toast('Ripple: '+m.text,8000);$('refresh').textContent='🔄 Ripple se Refresh';$('refresh').disabled=false;}
+  if(m.type==='rd-fclm-data'){S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{if(v!=null)o[k]=v;});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,250);}
+  if(m.type==='rd-data'&&m.data){
+    const x=m.data;let ok=[];
+    try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
+    try{if(x.cpt){S.cpt=parseCPT(x.cpt);S.ts.cpt=x.ts.cpt;ok.push('CPT');}}catch(e){toast('CPT: '+e.message,6000);}
+    try{if(x.fl){S.fl=parseFluid(x.fl);S.ts.fl=x.ts.fl;ok.push('Fluid');}}catch(e){toast('Fluid: '+e.message,6000);}
+    try{if(x.rca&&x.rca.rows){x.rca.rows.forEach(r=>{if(/^seal switch/i.test(String(r.Remarks||'')))r.Remarks=String(r.Remarks).replace(/\s*\(\s*movement failed user nahi mila\s*\)\s*$/i,'');});S.rca=x.rca;S.ts.rca=x.rca.t||Date.now();ok.push('RCA');}}catch(e){toast('RCA: '+e.message,6000);}
+    S.src='Ripple live'; save(); render();
+    $('refresh').textContent='🔄 Ripple se Refresh';$('refresh').disabled=false;
+    if(ok.length&&!m.silent)toast('✅ Ripple se update: '+ok.join(', '));
+  }
+});
+$('refresh').onclick=()=>{
+  if(!$('conn').classList.contains('ok')){toast('Pehle "Ripple Data Collector" userscript install karein (Tampermonkey). Tab tak 📂 Upload use karein.',7000);return;}
+  window.postMessage({type:'rd-refresh'},'*'); if(window.parent!==window)window.parent.postMessage({type:'rd-refresh'},'*');
+};
+
+// ================= Excel export =================
+$('xls').onclick=()=>{
+  const wb=XLSX.utils.book_new();
+  if(S.dea){const D=S.dea,W=weeks(D.maxD),T=[...D.types,'All'];const a=[['Node',...W.flatMap(w=>T.map(t=>`${w.n} ${t} bps`))]];
+    ['ALL',...D.order].forEach(n=>a.push([n,...W.flatMap(w=>T.map(t=>{const b=bpsOf(deaWeek(D,n,w,t));return b==null?'':+b.toFixed(2);}))]));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'DEA Miss');}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD),days=W.flatMap(w=>w.days);const a=[['Node','Shift',...days.map(dKey)]];
+    ['ALL',...C.nodes].forEach(n=>['Day','Night','Total'].forEach(sh=>a.push([n,sh,...days.map(d=>cptVal(C,n,d,sh))])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Dock CPT');}
+  if(S.fl){const F=S.fl;const a=[['Node','Type',...F.dates]];F.rows.forEach(r=>{a.push([r.node,'Non Fluid in Fluid %',...F.dates.map(d=>r.f[d]??'')]);a.push([r.node,'Fluid in Non Fluid %',...F.dates.map(d=>r.n[d]??'')]);});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Fluid Compliance');}
+  if(!wb.SheetNames.length)return toast('Export ke liye data nahi hai');
+  XLSX.writeFile(wb,`Ripple_Dashboard_${dKey(new Date())}.xlsx`);
+};
+
+// ================= UI wiring =================
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));render();};
+[['nDEA','dea'],['nCPT','cpt'],['nFL','fl']].forEach(([id,k])=>$(id).onchange=e=>{S.nodes[k]=e.target.value;LS.set('rd-nodes',JSON.stringify(S.nodes));render();});
+$('upl').onclick=()=>$('drop').classList.toggle('hide');
+const dz=$('drop');
+dz.onclick=()=>$('fileIn').click();
+$('fileIn').onchange=e=>handleFiles([...e.target.files]);
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hide');dz.classList.add('hot');}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hot');}));
+document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot');if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
+
+load(); render();
+window.postMessage({type:'rd-ping'},'*');   // collector ko batao page ready hai
+if(window.parent!==window){   // Ripple ke andar khula hai
+  window.parent.postMessage({type:'rd-ready'},'*');
+  const x=document.createElement('button');x.className='btn';x.textContent='✖ Close';x.onclick=()=>window.parent.postMessage({type:'rd-close'},'*');
+  document.querySelector('.ctrl').appendChild(x);
+}
+</script>
+</body>
+</html>
