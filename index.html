@@ -1122,7 +1122,7 @@ async function handleFiles(list){
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
   if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);doRefresh(null);}},2500);}}
-  if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent=stLabel(t)+'…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
+  if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
   if(m.type==='rd-data'&&m.data){
@@ -1142,7 +1142,7 @@ function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
   window._lastMsg=Date.now();window._only=only||null;
   setStatus('run',only?`Refreshing ${REPNAME[only]}`:'Refreshing all reports','Please keep this page open.');
-  const b=$('refresh');b.disabled=true;b.textContent=(only?`Refreshing ${REPNAME[only]}`:'Refreshing')+'…';
+  const b=$('refresh');b.disabled=true;b.textContent='Refreshing…';
   const msg={type:'rd-refresh',only:only||null};
   window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
 }
@@ -1153,7 +1153,7 @@ $('refresh').onclick=()=>{
 
 // ================= Control panel (site / week) =================
 S.selWeek=null;
-const rLbl=()=>S.tab==='rca'?'Run DEA RCA on Ripple':`Refresh ${REPNAME[S.tab]||'all reports'}`;
+const rLbl=()=>'Refresh data from Ripple';   // fixed label; refresh still applies to the open tab only
 setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>6*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
