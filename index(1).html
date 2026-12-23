@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><style id="qw-theme">:root {
+  --contextual-navbar-foreground-color: #000000 !important;
+  --connection-foreground-color: #FFFFFF !important;
+  --automation-foreground-color: #FFFFFF !important;
+  --global-navbar-background-color: #F3F3F7 !important;
+  --accent-foreground-color: #FFFFFF !important;
+  --primary-foreground-color: #000000 !important;
+  --measure-foreground-color: #CB7600 !important;
+  --dimension-foreground-color: #1B84BF !important;
+  --warning-background-color: #FF9800 !important;
+  --warning-foreground-color: #000000 !important;
+  --success-background-color: #27700E !important;
+  --info-foreground-color: #FFFFFF !important;
+  --secondary-foreground-color: #000000 !important;
+  --info-background-color: #2196F3 !important;
+  --measure-background-color: #FFF8EF !important;
+  --contextual-navbar-background-color: #FFFFFF !important;
+  --accent-background-color: #4200DB !important;
+  --visualization-background-color: #6842FF !important;
+  --connection-background-color: #FF4B14 !important;
+  --secondary-background-color: #F9F9FB !important;
+  --danger-background-color: #C82745 !important;
+  --automation-background-color: #D600BA !important;
+  --success-foreground-color: #FFFFFF !important;
+  --danger-foreground-color: #FFFFFF !important;
+  --dimension-background-color: #EEF8FF !important;
+  --insight-foreground-color: #FFFFFF !important;
+  --primary-background-color: #FFFFFF !important;
+  --insight-background-color: #78008A !important;
+  --visualization-foreground-color: #FFFFFF !important;
+  --global-navbar-foreground-color: #5A5A5B !important;
+  --chat-column-base: 720px !important;
+  --chat-column-max: 720px !important;
+  --color-bg: #faf9fc !important;
+  --color-navbar-bg: #f9f9fb !important;
+  --color-navbar-fg: #131920 !important;
+  --color-navbar-divider: rgba(0, 0, 0, .12) !important;
+  --color-leftnav-bg: #ffffff !important;
+  --color-bg-chat-view: #f9f9fb !important;
+  --color-bg-secondary: #ffffff !important;
+  --color-bg-tertiary: #f9fafb !important;
+  --color-bg-hover: #f3f4f6 !important;
+  --color-surface: #f9fafb !important;
+  --color-surface-hover: #f3f4f6 !important;
+  --color-surface-active: #e5e7eb !important;
+  --color-border: rgba(0, 0, 0, .12) !important;
+  --color-border-light: rgba(0, 0, 0, .06) !important;
+  --color-border-strong: #d1d5db !important;
+  --background-toggle-off-default: rgba(255, 255, 255, 0) !important;
+  --color-primary: #4200db !important;
+  --color-primary-dark: #35009e !important;
+  --color-primary-light: #8575ff !important;
+  --color-primary-bg: #e8e6ff !important;
+  --color-primary-hover-border: #35009e !important;
+  --color-nav-icon-active: #4200db !important;
+  --color-nav-hover-border: #4200db !important;
+  --color-primary-alpha-3: color-mix(in srgb, #4200db 3%, transparent) !important;
+  --color-primary-alpha-5: color-mix(in srgb, #4200db 5%, transparent) !important;
+  --color-primary-alpha-8: color-mix(in srgb, #4200db 8%, transparent) !important;
+  --color-primary-alpha-12: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-primary-alpha-15: color-mix(in srgb, #4200db 15%, transparent) !important;
+  --color-primary-alpha-20: color-mix(in srgb, #4200db 20%, transparent) !important;
+  --color-primary-alpha-25: color-mix(in srgb, #4200db 25%, transparent) !important;
+  --color-primary-alpha-30: color-mix(in srgb, #4200db 30%, transparent) !important;
+  --color-primary-alpha-40: color-mix(in srgb, #4200db 40%, transparent) !important;
+  --color-primary-alpha-50: color-mix(in srgb, #4200db 50%, transparent) !important;
+  --color-primary-alpha-60: color-mix(in srgb, #4200db 60%, transparent) !important;
+  --color-primary-subtle: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-primary-border: color-mix(in srgb, #4200db 30%, transparent) !important;
+  --color-focus-ring: #4200db !important;
+  --color-sidebar-hover: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-sidebar-hover-solid: color-mix(in srgb, #4200db 12%, #faf9fc) !important;
+  --block-selection-outline-offset: 2px !important;
+  --color-accent: #4200db !important;
+  --color-accent-foreground: #4200db !important;
+  --color-accent-dark: #35009e !important;
+  --color-accent-light: #e8e6ff !important;
+  --color-accent-inverse: #ffffff !important;
+  --color-link: #4200db !important;
+  --color-brand-ai-gradient-start: #6842ff !important;
+  --color-brand-ai-gradient-mid: #d600ba !important;
+  --color-brand-ai-gradient-end: #ff4b14 !important;
+  --color-brand-kiro: #9147ff !important;
+  --color-primary-gradient-end: #e8e6ff !important;
+  --color-primary-bg-solid: #e8e6ff !important;
+  --color-user-bubble: #F3F3F7 !important;
+  --color-user-bubble-text: #131920 !important;
+  --color-text: #131920 !important;
+  --color-text-secondary: #5e5e5e !important;
+  --color-text-tertiary: #656871 !important;
+  --color-text-muted: #656871 !important;
+  --color-text-on-primary: #ffffff !important;
+  --color-success: #00802f !important;
+  --color-success-dark: #00471e !important;
+  --color-success-light: #d9ffd6 !important;
+  --color-success-hover: #005c26 !important;
+  --color-success-bg: #e6f5eb !important;
+  --color-success-border: #b3d9bf !important;
+  --color-success-foreground: #00802f !important;
+  --color-success-dark-foreground: #00471e !important;
+  --color-success-text: #00471e !important;
+  --color-error: #db0000 !important;
+  --color-error-dark: #700000 !important;
+  --color-error-light: #ffe0e0 !important;
+  --color-error-hover: #ffe0e0 !important;
+  --color-error-bg: #fceaea !important;
+  --color-error-border: #f2cccc !important;
+  --color-error-active-border: #db0000 !important;
+  --color-error-foreground: #db0000 !important;
+  --color-error-dark-foreground: #700000 !important;
+  --color-error-inverse: #ffffff !important;
+  --color-error-text: #700000 !important;
+  --color-warning: #f2b100 !important;
+  --color-warning-dark: #573a00 !important;
+  --color-warning-light: #fffbbd !important;
+  --color-warning-hover: #db9200 !important;
+  --color-warning-bg: #fef7e6 !important;
+  --color-warning-border: #f9dfa3 !important;
+  --color-warning-foreground: #f2b100 !important;
+  --color-warning-dark-foreground: #573a00 !important;
+  --color-warning-inverse: #573a00 !important;
+  --color-surface-warning: #fffbbd !important;
+  --color-text-warning: #573a00 !important;
+  --color-info: #006ce0 !important;
+  --color-info-dark: #002a66 !important;
+  --color-info-light: #d1f1ff !important;
+  --color-info-hover: #003b8f !important;
+  --color-info-bg: #ebf3fc !important;
+  --color-info-border: #b3d1f0 !important;
+  --color-info-foreground: #006ce0 !important;
+  --color-info-dark-foreground: #002a66 !important;
+  --color-info-inverse: #ffffff !important;
+  --color-overlay: rgba(0, 0, 0, .5) !important;
+  --color-shadow: rgba(0, 0, 0, .08) !important;
+  --color-hover: rgba(0, 0, 0, .05) !important;
+  --color-tooltip-bg: rgba(0, 0, 0, .85) !important;
+  --color-tooltip-text: #ffffff !important;
+  --color-voice-purple: #8575ff !important;
+  --color-voice-purple-dark: #4200db !important;
+  --color-voice-purple-light: #8575ff !important;
+  --color-voice-red: #db0000 !important;
+  --color-voice-red-dark: #700000 !important;
+  --color-voice-amber: #f2b100 !important;
+  --color-voice-purple-glow: rgba(66, 0, 219, .4) !important;
+  --color-voice-red-glow: rgba(219, 0, 0, .4) !important;
+  --font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  --font-mono: "SF Mono", "Monaco", "Menlo", "Consolas", monospace !important;
+  --text-2xs: .5625rem !important;
+  --text-xs: .625rem !important;
+  --text-sm: .6875rem !important;
+  --text-base: .75rem !important;
+  --text-md: .8125rem !important;
+  --text-lg: .875rem !important;
+  --text-xl: 1rem !important;
+  --text-2xl: 1.125rem !important;
+  --text-3xl: 1.25rem !important;
+  --text-4xl: 1.5rem !important;
+  --text-5xl: 2rem !important;
+  --spacing-1: calc(.25rem * 1) !important;
+  --spacing-1-5: calc(.25rem * 1.5) !important;
+  --spacing-2: calc(.25rem * 2) !important;
+  --spacing-3: calc(.25rem * 3) !important;
+  --spacing-4: calc(.25rem * 4) !important;
+  --spacing-5: calc(.25rem * 5) !important;
+  --spacing-6: calc(.25rem * 6) !important;
+  --spacing-7: calc(.25rem * 7) !important;
+  --spacing-8: calc(.25rem * 8) !important;
+  --spacing-9: calc(.25rem * 9) !important;
+  --spacing-10: calc(.25rem * 10) !important;
+  --border-radius-rounded-lg: 8px !important;
+  --radius-sm: 6px !important;
+  --radius-md: 10px !important;
+  --radius-card: 12px !important;
+  --radius-lg: 16px !important;
+  --radius-pill: 8px !important;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .05) !important;
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, .08) !important;
+  --shadow-lg: 0 4px 16px 4px rgba(0, 0, 0, .16), 0 2px 6px 1px rgba(0, 0, 0, .16) !important;
+  --color-success-bg-solid: #d9ffd6 !important;
+  --color-error-bg-solid: #ffe0e0 !important;
+  --color-error-border-solid: #ffe0e0 !important;
+  --color-warning-bg-solid: #fffbbd !important;
+  --color-warning-text: #573a00 !important;
+  --color-info-bg-solid: #d1f1ff !important;
+  --color-info-bg-solid-alt: #d1f1ff !important;
+  --color-info-text: #002a66 !important;
+  --color-info-text-alt: #002a66 !important;
+  --color-emerald: #10b981 !important;
+  --color-teal: #4ecdc4 !important;
+  --color-code-bg: #F3F3F7 !important;
+  --color-code-header-bg: #f1f3f5 !important;
+  --color-code-text: #24292e !important;
+  --color-code-border: #e1e4e8 !important;
+  --color-code-muted: #6a737d !important;
+  --color-inline-code-bg: #F3F3F7 !important;
+  --color-inline-code-text: #24292e !important;
+  --color-inline-code-border: #e1e4e8 !important;
+  --color-scrollbar-thumb: #d1d5db !important;
+  --color-scrollbar-track: transparent !important;
+  --qs-data-cat-01: #4338CA !important;
+  --qs-data-cat-02: #D97706 !important;
+  --qs-data-cat-03: #0891B2 !important;
+  --qs-data-cat-04: #8B5CF6 !important;
+  --qs-data-cat-05: #15803D !important;
+  --qs-data-cat-06: #0C4A6E !important;
+  --qs-data-cat-07: #D946EF !important;
+  --qs-data-cat-08: #65A30D !important;
+  --qs-data-cat-09: #1D4ED8 !important;
+  --qs-data-cat-10: #831843 !important;
+  --qs-data-cat-11: #C2410C !important;
+  --qs-data-cat-12: #115E59 !important;
+  --qs-data-cat-other: #737373 !important;
+  --qs-content: #fff !important;
+  --qs-main: #f9f9fb !important;
+  --qs-primary-foreground: #131920 !important;
+  --qs-secondary-foreground: #656871 !important;
+  --qs-tertiary-foreground: #656871 !important;
+  --qs-placeholder-foreground: #656871 !important;
+  --qs-divider: #dedee3 !important;
+  --qs-default-border: #8c8c94 !important;
+  --qs-neutral-soft: #b4b4bb !important;
+  --qs-neutral-gray-50: #f9fafb !important;
+  --qs-tertiary-background: #f9fafb !important;
+  --qs-action-hover: #f3f3f7 !important;
+  --qs-primary-default: #4200db !important;
+  --qs-primary-dark: #35009e !important;
+  --qs-primary-medium: #8575ff !important;
+  --qs-primary-light: #e8e6ff !important;
+  --qs-primary-inverse: #fff !important;
+  --qs-success-default: #00802f !important;
+  --qs-success-dark: #00471e !important;
+  --qs-success-light: #d9ffd6 !important;
+  --qs-error-default: #db0000 !important;
+  --qs-error-dark: #700000 !important;
+  --qs-warning-default: #f2b100 !important;
+  --qs-warning-dark: #573a00 !important;
+  --qs-warning-light: #fffbbd !important;
+  --qs-info-default: #006ce0 !important;
+  --qs-info-dark: #002a66 !important;
+  --safe-top: 0.0px !important;
+  --safe-bottom: 0.0px !important;
+  --safe-left: 0.0px !important;
+  --safe-right: 0.0px !important;
+  --qs-action-active: #e8e6ff !important;
+  --qs-action-active-hover: #b2a8ff !important;
+  --qs-action-disabled: #f3f3f7 !important;
+  --qs-active-border: #4200db !important;
+  --qs-application-navbar: #4200db !important;
+  --qs-application-navbar-dark: #35009e !important;
+  --qs-application-navbar-foreground: #fff !important;
+  --qs-application-navbar-light: #e8e6ff !important;
+  --qs-automation-dark: #660052 !important;
+  --qs-automation-default: #d600ba !important;
+  --qs-automation-light: #ffe0fb !important;
+  --qs-automation-medium: #b3008f !important;
+  --qs-automation-soft: #ff94f1 !important;
+  --qs-avatar-blue-bg: #d1f1ff !important;
+  --qs-avatar-blue-fg: #002a66 !important;
+  --qs-avatar-fuchsia-bg: #fce6ff !important;
+  --qs-avatar-fuchsia-fg: #590066 !important;
+  --qs-avatar-green-bg: #d9ffd6 !important;
+  --qs-avatar-green-fg: #00471e !important;
+  --qs-avatar-neutral-bg: #dedee3 !important;
+  --qs-avatar-neutral-fg: #131920 !important;
+  --qs-avatar-orange-bg: #ffe0d6 !important;
+  --qs-avatar-orange-fg: #661800 !important;
+  --qs-avatar-pink-bg: #ffe0fb !important;
+  --qs-avatar-pink-fg: #660052 !important;
+  --qs-avatar-primary-bg: #e8e6ff !important;
+  --qs-avatar-primary-fg: #35009e !important;
+  --qs-avatar-red-bg: #ffe0e0 !important;
+  --qs-avatar-red-fg: #700000 !important;
+  --qs-avatar-violet-bg: #f2e5ff !important;
+  --qs-avatar-violet-fg: #45008a !important;
+  --qs-avatar-yellow-bg: #fffbbd !important;
+  --qs-avatar-yellow-fg: #573a00 !important;
+  --qs-blue-100: #e2ebff !important;
+  --qs-blue-1000: #060d27 !important;
+  --qs-blue-200: #c2d5ff !important;
+  --qs-blue-300: #9fbdff !important;
+  --qs-blue-400: #7ea0fc !important;
+  --qs-blue-50: #fafbff !important;
+  --qs-blue-500: #517df6 !important;
+  --qs-blue-600: #2d5fe8 !important;
+  --qs-blue-700: #1d3cb9 !important;
+  --qs-blue-800: #162c85 !important;
+  --qs-blue-900: #102165 !important;
+  --qs-blue-950: #0b1746 !important;
+  --qs-brand: #fff !important;
+  --qs-brand-foreground: #131920 !important;
+  --qs-brand-navbar: #131920 !important;
+  --qs-brand-navbar-dark: #000 !important;
+  --qs-brand-navbar-foreground: #fff !important;
+  --qs-brand-navbar-light: #dedee3 !important;
+  --qs-coachmark: #006ce0 !important;
+  --qs-connection-dark: #661800 !important;
+  --qs-connection-default: #db3300 !important;
+  --qs-connection-light: #ffe0d6 !important;
+  --qs-connection-soft: #ff997a !important;
+  --qs-content-inverse: #333843 !important;
+  --qs-content-inverse-active: #131920 !important;
+  --qs-contrast-foreground: #131920 !important;
+  --qs-control-selected-bg: #4200db !important;
+  --qs-control-selected-hover-bg: #35009e !important;
+  --qs-darkpurple1-100: #eee1ef !important;
+  --qs-darkpurple1-1000: #130b14 !important;
+  --qs-darkpurple1-200: #dcc0dd !important;
+  --qs-darkpurple1-300: #c99ecc !important;
+  --qs-darkpurple1-400: #b57ab8 !important;
+  --qs-darkpurple1-50: #f8f2f8 !important;
+  --qs-darkpurple1-500: #97529b !important;
+  --qs-darkpurple1-600: #754078 !important;
+  --qs-darkpurple1-700: #542e57 !important;
+  --qs-darkpurple1-800: #472749 !important;
+  --qs-darkpurple1-900: #341c35 !important;
+  --qs-darkpurple1-950: #241325 !important;
+  --qs-darkpurple2-100: #f1e3fc !important;
+  --qs-darkpurple2-1000: #1b042f !important;
+  --qs-darkpurple2-200: #e7d0fb !important;
+  --qs-darkpurple2-300: #d6b0f8 !important;
+  --qs-darkpurple2-400: #be81f3 !important;
+  --qs-darkpurple2-50: #f8f1fe !important;
+  --qs-darkpurple2-500: #a652ef !important;
+  --qs-darkpurple2-600: #8e24eb !important;
+  --qs-darkpurple2-700: #7413c9 !important;
+  --qs-darkpurple2-800: #580e98 !important;
+  --qs-darkpurple2-900: #36095d !important;
+  --qs-darkpurple2-950: #260642 !important;
+  --qs-data-categorical-01: #4338ca !important;
+  --qs-data-categorical-02: #d97706 !important;
+  --qs-data-categorical-03: #0891b2 !important;
+  --qs-data-categorical-04: #8b5cf6 !important;
+  --qs-data-categorical-05: #15803d !important;
+  --qs-data-categorical-06: #0c4a6e !important;
+  --qs-data-categorical-07: #d946ef !important;
+  --qs-data-categorical-08: #65a30d !important;
+  --qs-data-categorical-09: #1d4ed8 !important;
+  --qs-data-categorical-10: #831843 !important;
+  --qs-data-categorical-11: #c2410c !important;
+  --qs-data-categorical-12: #115e59 !important;
+  --qs-data-categorical-other: #737373 !important;
+  --qs-data-divergent-negative: #ea580c !important;
+  --qs-data-divergent-positive: #4f46e5 !important;
+  --qs-data-divergent-red-green-negative: #dc2626 !important;
+  --qs-data-divergent-red-green-positive: #16a34a !important;
+  --qs-data-missing: #d4d4d4 !important;
+  --qs-data-sentiment-neutral: #737373 !important;
+  --qs-data-sentiment-warning: #9e6900 !important;
+  --qs-data-sequential-duochromatic-high: #1e1b4b !important;
+  --qs-data-sequential-duochromatic-low: #8b5cf6 !important;
+  --qs-data-sequential-monochromatic-high: #4f46e5 !important;
+  --qs-default-badge: #b4b4bb !important;
+  --qs-default-badge-dot: #656871 !important;
+  --qs-dimension: #4200db !important;
+  --qs-dimension-experimental: #4200db !important;
+  --qs-dimension-experimental-foreground: #4200db !important;
+  --qs-dimension-foreground: #fff !important;
+  --qs-disabled: #8c8c94 !important;
+  --qs-disabled-border: #dedee3 !important;
+  --qs-disabled-foreground: #b4b4bb !important;
+  --qs-divider-light: #f3f3f7 !important;
+  --qs-error-active-border: #db0000 !important;
+  --qs-error-border: #ffe0e0 !important;
+  --qs-error-foreground: #db0000 !important;
+  --qs-error-inverse: #fff !important;
+  --qs-error-light: #ffe0e0 !important;
+  --qs-error-medium: #900 !important;
+  --qs-error-soft: #ff9e9e !important;
+  --qs-focus-offset: 1px !important;
+  --qs-font-base-letter-spacing: .15px !important;
+  --qs-font-display: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-font-family: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-gradient-automation-light-stop: #ffe0fb !important;
+  --qs-gradient-automation-medium-stop: #b3008f !important;
+  --qs-gradient-automation-stop: #d600ba !important;
+  --qs-gradient-connection-light-stop: #ffe0d6 !important;
+  --qs-gradient-connection-stop: #db3300 !important;
+  --qs-gradient-insight-light-stop: #fce6ff !important;
+  --qs-gradient-insight-stop: #a000b8 !important;
+  --qs-gradient-visualization-light-stop: #f2e5ff !important;
+  --qs-gradient-visualization-stop: #7300e5 !important;
+  --qs-green-100: #ccffd8 !important;
+  --qs-green-1000: #001409 !important;
+  --qs-green-200: #a9efba !important;
+  --qs-green-300: #84d39a !important;
+  --qs-green-400: #71c68c !important;
+  --qs-green-50: #f0fff3 !important;
+  --qs-green-500: #5bbe7a !important;
+  --qs-green-600: #3c955a !important;
+  --qs-green-700: #227340 !important;
+  --qs-green-800: #00441f !important;
+  --qs-green-900: #003317 !important;
+  --qs-green-950: #002410 !important;
+  --qs-grid-gap: 16px !important;
+  --qs-grid-gap-xl: 24px !important;
+  --qs-hero-banner-button-hover: color-mix(in srgb, #fff, transparent 60%) !important;
+  --qs-hover-border: #333843 !important;
+  --qs-info-inverse: #fff !important;
+  --qs-info-light: #d1f1ff !important;
+  --qs-info-medium: #003b8f !important;
+  --qs-info-soft: #75cfff !important;
+  --qs-insight-dark: #590066 !important;
+  --qs-insight-default: #a000b8 !important;
+  --qs-insight-light: #fce6ff !important;
+  --qs-insight-soft: #f299ff !important;
+  --qs-main-foreground: #131920 !important;
+  --qs-main-secondary-foreground: #656871 !important;
+  --qs-measure: #00802f !important;
+  --qs-measure-experimental: #f2b100 !important;
+  --qs-measure-experimental-foreground: #f2b100 !important;
+  --qs-measure-foreground: #fff !important;
+  --qs-neutral-0: #fff !important;
+  --qs-neutral-100: #f5f3ef !important;
+  --qs-neutral-1000: #0b0a0a !important;
+  --qs-neutral-200: #ece9e4 !important;
+  --qs-neutral-300: #e2dfda !important;
+  --qs-neutral-400: #cdc9c1 !important;
+  --qs-neutral-50: #faf9f7 !important;
+  --qs-neutral-500: #adaaa3 !important;
+  --qs-neutral-600: #94918b !important;
+  --qs-neutral-700: #7d7a73 !important;
+  --qs-neutral-800: #5e5b56 !important;
+  --qs-neutral-900: #302f2c !important;
+  --qs-neutral-950: #151310 !important;
+  --qs-neutral-black: #000 !important;
+  --qs-neutral-dark: #333843 !important;
+  --qs-neutral-deep: #656871 !important;
+  --qs-neutral-default: #dedee3 !important;
+  --qs-neutral-light: #f3f3f7 !important;
+  --qs-neutral-lightest: #f9f9fb !important;
+  --qs-neutral-medium: #8c8c94 !important;
+  --qs-neutral-strong: #131920 !important;
+  --qs-neutral-white: #fff !important;
+  --qs-overlay: color-mix(in srgb, #131920, transparent 50%) !important;
+  --qs-popover-border: transparent !important;
+  --qs-primary-inverse-foreground: #fff !important;
+  --qs-primary-soft: #b2a8ff !important;
+  --qs-progress-active: #4200db !important;
+  --qs-red-100: #ffe4e1 !important;
+  --qs-red-1000: #240004 !important;
+  --qs-red-200: #ffc7c2 !important;
+  --qs-red-300: #ffa099 !important;
+  --qs-red-400: #eb6560 !important;
+  --qs-red-50: #fff6f5 !important;
+  --qs-red-500: #c33c38 !important;
+  --qs-red-600: #aa2b2b !important;
+  --qs-red-700: #8a0f0f !important;
+  --qs-red-800: #6e000d !important;
+  --qs-red-900: #57000a !important;
+  --qs-red-950: #3d0007 !important;
+  --qs-secondary: #dedee3 !important;
+  --qs-secondary-dark: #b4b4bb !important;
+  --qs-secondary-light: #f3f3f7 !important;
+  --qs-shadow: #00000029 !important;
+  --qs-shadow-lg: 0 4px 16px 4px #00000029, 0 2px 6px 1px #00000029 !important;
+  --qs-shadow-md: 0 0 2px 0 #00000029, 0 2px 8px 1px #00000029 !important;
+  --qs-shadow-pin-left: inset -4px 0 4px -4px #00000029 !important;
+  --qs-shadow-pin-right: inset 4px 0 4px -4px #00000029 !important;
+  --qs-shadow-sm: 0 0 2px 0 #00000029, 0 0 4px 0 #00000029 !important;
+  --qs-shadow-xl: 0 4px 8px 2px #00000029, 0 6px 20px 4px #00000029 !important;
+  --qs-spice: #ff9800 !important;
+  --qs-success-inverse: #fff !important;
+  --qs-success-medium: #005c26 !important;
+  --qs-success-soft: #aeffa8 !important;
+  --qs-tag-default: #dedee3 !important;
+  --qs-tag-soft-border: #b4b4bb !important;
+  --qs-toggle-tile-lg: calc(.25rem * 15) !important;
+  --qs-toggle-tile-md: calc(.25rem * 12) !important;
+  --qs-toggle-tile-sm: calc(.25rem * 8) !important;
+  --qs-transparent: transparent !important;
+  --qs-visualization-dark: #45008a !important;
+  --qs-visualization-default: #7300e5 !important;
+  --qs-visualization-light: #f2e5ff !important;
+  --qs-visualization-soft: #d4a8ff !important;
+  --qs-warning-experimental: #f2b100 !important;
+  --qs-warning-experimental-light: #fffbbd !important;
+  --qs-warning-experimental-light-foreground: #fffbbd !important;
+  --qs-warning-inverse: #573a00 !important;
+  --qs-warning-medium: #8a5a00 !important;
+  --qs-warning-soft: #ffed4d !important;
+  --qs-width-modal-lg: 1136px !important;
+  --qs-width-modal-md: 600px !important;
+  --qs-width-modal-sm: 384px !important;
+  --qs-yellow-100: #fff5cf !important;
+  --qs-yellow-1000: #1f1100 !important;
+  --qs-yellow-200: #ffe79e !important;
+  --qs-yellow-300: #fbd86f !important;
+  --qs-yellow-400: #facb3d !important;
+  --qs-yellow-50: #fffcf0 !important;
+  --qs-yellow-500: #e2ac36 !important;
+  --qs-yellow-600: #ca8d2b !important;
+  --qs-yellow-700: #9d672f !important;
+  --qs-yellow-800: #7a4c19 !important;
+  --qs-yellow-900: #522e00 !important;
+  --qs-yellow-950: #381f00 !important;
+  --qs-duration-reorder: .125s !important;
+  --qs-ease-reorder: ease-in-out !important;
+  --z-subtask-modal: 10000 !important;
+  --z-above-subtask-modal: 10001 !important;
+  --react-pdf-text-layer: 1 !important;
+  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
+  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
+  --react-pdf-annotation-layer: 1 !important;
+  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
+  --input-focus-border-color: Highlight !important;
+  --input-focus-outline: 1px solid Canvas !important;
+  --input-unfocused-border-color: transparent !important;
+  --input-disabled-border-color: transparent !important;
+  --input-hover-border-color: black !important;
+  --link-outline: none !important;
+}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Ripple Compliance Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#232f3e;--navy2:#37475a;--orange:#ff9900;--blue:#146eb4;--bg:#f3f4f6;--card:#fff;--line:#e3e6e6;--mut:#565959;--red:#b00020;--redbg:#fde4e4;--grn:#067d62;--grnbg:#e3f6e8}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Amazon Ember',Arial,Helvetica,sans-serif;background:var(--bg);color:#0f1111}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header h1{margin:0;font-size:19px} header .s{font-size:12px;color:#c8d1db;margin-top:3px}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,.btn{font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid #c5ccd3;background:#fff;color:#111;cursor:pointer}
+.btn.o{background:var(--orange);border-color:#e88b00;font-weight:700}
+.btn:disabled{opacity:.55;cursor:wait}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;background:#3b4b5e;color:#dfe6ee}
+.pill.ok{background:#0b6b3a;color:#fff}
+nav{display:flex;gap:4px;padding:0 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:62px;z-index:19}
+nav button{border:none;background:none;padding:12px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;font-weight:600}
+nav button.on{color:var(--navy);border-bottom-color:var(--orange)}
+main{padding:18px 22px 40px;max-width:1600px;margin:auto}
+.drop{border:2px dashed #b7c0c9;border-radius:12px;background:#fff;padding:26px;text-align:center;color:var(--mut);margin-bottom:18px;cursor:pointer}
+.drop.hot{border-color:var(--orange);background:#fff8ec}
+.drop b{color:var(--navy);font-size:15px}
+.files{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.files span{font-size:12px;padding:4px 10px;border-radius:20px;background:#eef0f2}
+.files span.ok{background:var(--grnbg);color:var(--grn);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:12px 15px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi.bad{border-left-color:var(--red)} .kpi.good{border-left-color:var(--grn)}
+.kpi .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.kpi .v{font-size:27px;font-weight:700;margin:5px 0 3px} .kpi .v small{font-size:13px;color:var(--mut);font-weight:400}
+.kpi .d{font-size:12px} .kpi .pw{font-size:11px;color:var(--mut);margin-top:5px;border-top:1px dashed var(--line);padding-top:5px}
+.up{color:var(--red);font-weight:700} .dn{color:var(--grn);font-weight:700}
+.sec{font-size:14px;font-weight:700;margin:20px 0 9px;color:var(--navy);border-left:4px solid var(--orange);padding-left:8px;display:flex;justify-content:space-between;align-items:center}
+.wrap{overflow:auto;border:1px solid #d5d9d9;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);max-height:640px}
+table{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap;width:100%}
+th,td{border-right:1px solid #eef0f0;border-bottom:1px solid #eef0f0;padding:7px 9px;text-align:center}
+th{background:var(--navy2);color:#fff;font-weight:600;position:sticky;top:0;z-index:2}
+tr.h2 th{top:31px;background:#4a5b70;font-size:11px}
+th.wk0{background:#5b6b7f} th.wk1{background:var(--blue)}
+td.lbl{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}
+tr.zone td{background:#eef3f8;font-weight:700} tr.zone td.lbl{background:#eef3f8}
+tr.tot td{background:#fff4e0;font-weight:700} tr.tot td.lbl{background:#fff4e0}
+td.wkc{background:#f7f8fa;font-weight:700}
+.r{background:var(--redbg)!important;color:var(--red);font-weight:700}
+.g{color:var(--grn)}
+.f{color:#d0d0d0}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy)}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.bar .n{width:70px;font-weight:600} .bar .t{flex:1;background:#eef0f2;border-radius:4px;height:14px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--blue)} .bar .t i.r2{background:#d13212}
+.bar .v{width:72px;text-align:right}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--line)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--mut)}
+.chart .c .b{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}
+.chart .c .b.r2{background:#d13212} .chart .c .b.p{background:#9aa7b4}
+.chart .c .b.stack{display:flex;flex-direction:column;background:none}
+.lab{display:flex;gap:6px;font-size:10px;color:var(--mut)} .lab div{flex:1;text-align:center}
+.empty{padding:40px;text-align:center;color:var(--mut);background:#fff;border-radius:10px;border:1px solid var(--line)}
+.legend{font-size:11px;color:var(--mut);font-weight:400}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}
+.hide{display:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:99}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📊 Ripple Compliance Dashboard</h1>
+    <div class="s" id="sub">DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance</div>
+  </div>
+  <div class="ctrl">
+    <span class="pill" id="conn" title="Ripple Data Collector userscript">Collector: not connected</span>
+    <label class="pill" style="background:#3b4b5e">DEA <select id="nDEA" style="padding:3px 6px;font-size:12px"></select></label><label class="pill" style="background:#3b4b5e">CPT <select id="nCPT" style="padding:3px 6px;font-size:12px"></select></label><label class="pill" style="background:#3b4b5e">Fluid <select id="nFL" style="padding:3px 6px;font-size:12px"></select></label>
+    <button class="btn o" id="refresh" title="Ripple se teeno reports abhi laao">🔄 Ripple se Refresh</button>
+    <button class="btn" id="upl">📂 Upload</button>
+    <button class="btn" id="xls">⬇ Excel</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="dea" class="on">🚚 DEA Miss</button>
+  <button data-t="rca">🔍 DEA RCA</button>
+  <button data-t="cpt">⏱ Dock CPT</button>
+  <button data-t="fl">💧 Fluid Compliance</button>
+</nav>
+<main>
+  <div class="drop hide" id="drop">
+    <b>Ripple raw files yahan drop karein</b> (ya click karke chunein)<br>
+    <span style="font-size:12px">DEA raw (.xlsx, "raw" sheet) · Dock CPT raw (.csv/.xlsx, ek ya zyada din) · Fluid report (.xlsx) — file type apne aap pehchana jayega</span>
+    <div class="files"><span id="fDEA">DEA</span><span id="fCPT">Dock CPT</span><span id="fFL">Fluid</span><span id="fRCA">DEA RCA</span></div>
+    <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
+  </div>
+  <div id="view"></div>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// ================= CONFIG (aapke scripts jaisa) =================
+const CFG = {
+  DEA_RED_BPS: 6,            // isse upar bps = laal
+  CPT_DAY_START: '11:30',    // Day shift
+  CPT_DAY_END: '21:45',      // baaki Night
+  FLUID_GOAL_PCT: 0.95,      // isse upar % = laal
+  CPT_DPMO_GOAL: 99,         // isse upar DPMO = laal
+  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },   // har report ka apna node
+  REASONS: ['missort','vpm','virtual_departure','rolled_freight','fc_scan_late','late_departure','reslam'],
+  FLUID_RE: /^(infc\s+)?non\s*fluid[\s_]*in[\s_]*fluid$/i,
+  NON_FLUID_RE: /^(infc\s+)?fluid[\s_]*in[\s_]*non\s*fluid$/i,
+};
+// ================================================================
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const pad=n=>String(n).padStart(2,'0');
+const dKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dLbl=d=>`${pad(d.getDate())} ${MON[d.getMonth()]}`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const $=id=>document.getElementById(id);
+const LS={get:k=>{try{return window.localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{window.localStorage.setItem(k,v);}catch(e){}}};
+const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms);};
+
+function normDay(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date)return dKey(v);
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;}
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  return null;
+}
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,''); const delim=t.split('\n')[0].includes('\t')?'\t':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true; else if(ch===delim){row.push(cur.trim());cur='';}
+    else if(ch==='\n'){row.push(cur.trim());rows.push(row);row=[];cur='';} else if(ch!=='\r')cur+=ch;}
+  if(cur||row.length){row.push(cur.trim());rows.push(row);}
+  return rows;
+}
+
+// ================= Weeks (Sun–Sat, jaise scripts me) =================
+function weeks(anchorKey){
+  const t=new Date(); t.setHours(0,0,0,0);
+  let a=t; if(anchorKey){const x=new Date(anchorKey+'T00:00:00'); if(x<t)a=x;}
+  const cs=new Date(a); cs.setDate(a.getDate()-a.getDay());
+  const mk=(s,n)=>{const days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d);}return{n,days,s:days[0],e:days[6]};};
+  const ps=new Date(cs); ps.setDate(cs.getDate()-7);
+  return [mk(ps,'Previous Week'),mk(cs,'Current Week')];
+}
+const STALE_MIN=30;   // page khulte hi isse purana data ho to auto refresh
+const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
+
+// ================= Parsers (raw rows -> model) =================
+// DEA: raw sheet — warehouse_id, total_units, post_slam_missed_units, ship_option_group, pdd, zone, reasons
+function parseDEA(rows){
+  const H=rows[0].map(x=>String(x||'').trim().toLowerCase()), col=n=>H.indexOf(n);
+  const iN=col('warehouse_id'),iT=col('total_units'),iM=col('post_slam_missed_units'),iTy=col('ship_option_group'),iD=col('pdd'),iZ=col('zone');
+  if([iN,iT,iM,iTy,iD].some(i=>i<0))throw new Error('DEA raw columns nahi mile. Headers: '+H.join(' | '));
+  const iR=CFG.REASONS.map(col), agg={}, zoneOf={}, types=new Set();
+  const add=(k,d,ty,t,m,rs)=>{const n=agg[k]||(agg[k]={}),x=n[d]||(n[d]={}),y=x[ty]||(x[ty]={t:0,m:0,r:CFG.REASONS.map(()=>0)});y.t+=t;y.m+=m;rs.forEach((v,j)=>y.r[j]+=v);};
+  let maxD='';
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||!r[iN]||!r[iTy])continue;
+    const d=normDay(r[iD]); if(!d)continue;
+    const g=String(r[iTy]); const ty=/icon/i.test(g)?'Icon':/prem/i.test(g)?'Premium':/stand/i.test(g)?'Standard':null; if(!ty)continue;
+    types.add(ty); if(d>maxD)maxD=d;
+    const t=+r[iT]||0,m=+r[iM]||0,rs=iR.map(k=>k>=0?(+r[k]||0):0);
+    const node=String(r[iN]).trim(), zone=iZ>=0&&r[iZ]?String(r[iZ]).trim().toUpperCase():'OTHER';
+    zoneOf[node]=zone; add(node,d,ty,t,m,rs); add('ALL',d,ty,t,m,rs); add('▣ '+zone,d,ty,t,m,rs);
+  }
+  const zones=[...new Set(Object.values(zoneOf))].sort(), order=[];
+  zones.forEach(z=>{order.push('▣ '+z);Object.keys(zoneOf).filter(n=>zoneOf[n]===z).sort().forEach(n=>order.push(n));});
+  return {agg,order,nodes:Object.keys(zoneOf).sort(),types:['Premium','Standard','Icon'].filter(t=>types.has(t)),maxD};
+}
+// Dock CPT: node, cpt_day, cpt_date (har row = 1 miss), duplicate tracking_id+cpt_date hatao
+function parseCPT(rows){
+  const H=rows[0].map(h=>String(h||'').replace(/^\ufeff/,'').trim()), f=n=>H.findIndex(h=>norm(h)===norm(n));
+  let iN=f('node'); if(iN<0)iN=H.findIndex(h=>/^(site|fc|warehouse|warehouse_id|fc_id|node_id)$/i.test(h));
+  const iDay=f('cpt_day'),iDt=f('cpt_date'),iT=f('tracking_id');
+  if(iN<0||iDay<0||iDt<0)throw new Error('CPT columns (node, cpt_day, cpt_date) nahi mile. Headers: '+H.join(' | '));
+  const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m;}, ds=toMin(CFG.CPT_DAY_START), de=toMin(CFG.CPT_DAY_END);
+  const c={},seen=new Set(),nodes=new Set(),det=[];let maxD='';
+  const xi=['lane'].map(n=>f(n)).filter(i=>i>=0);   // sirf lane extra column
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||r.length<2)continue;
+    const key=iT>=0?r[iT]+'|'+r[iDt]:r.join('|'); if(seen.has(key))continue; seen.add(key);
+    let dt=r[iDt]; if(typeof dt==='number'){const x=new Date(Math.round((dt-25569)*864e5));dt=`${dKey(new Date(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()))} ${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`;}
+    const m=String(dt).match(/(\d{1,2}):(\d{2})/); if(!m)continue;
+    const mins=+m[1]*60+ +m[2], sh=mins>=ds&&mins<=de?'Day':'Night';
+    const d=normDay(r[iDay]); if(!d)continue; if(d>maxD)maxD=d;
+    const n=String(r[iN]).trim(); nodes.add(n);
+    for(const k of [n,'ALL']){const a=c[k]||(c[k]={}),b=a[d]||(a[d]={Day:0,Night:0});b[sh]++;}
+    det.push([n,d,sh,iT>=0?String(r[iT]):'',String(dt),...xi.map(j=>r[j]??'')]);
+  }
+  return {c,nodes:[...nodes].sort(),maxD,det,xh:xi.map(i=>H[i])};
+}
+// Fluid: "Daily Trend" layout — Node | Label | date1 | date2 ...
+function parseFluid(sheets){
+  const pct=c=>{if(c==null||String(c).trim()===''||String(c).trim()==='-')return null;let v=parseFloat(String(c).replace(/[^0-9.\-]/g,''));if(isNaN(v))return null;if(!/%/.test(c)&&v<1)v*=100;return v;};
+  for(const R of sheets){
+    let hi=-1; for(let i=0;i<Math.min(R.length,40);i++)if(R[i].filter(x=>normDay(x)).length>=2){hi=i;break;}
+    if(hi<0)continue;
+    const dc={}; R[hi].forEach((x,c)=>{const k=normDay(x);if(k&&!(k in dc))dc[k]=c;});
+    const first=Math.min(...Object.values(dc)), dates=Object.keys(dc).sort(), rows=[]; let blk=null;
+    for(let i=hi+1;i<R.length;i++){const r=R[i]; const cells=r.slice(0,first).map(x=>String(x).trim()).filter(Boolean); const label=cells[cells.length-1]||'';
+      if(/total/i.test(label)){if(blk)rows.push(blk); blk={node:/^infc/i.test(label)?'INFC':(cells.length>1?cells[0]:''),f:{},n:{},t:{}};
+        dates.forEach(d=>{const v=parseFloat(String(r[dc[d]]).replace(/[^0-9.\-]/g,''));if(!isNaN(v))blk.t[d]=v;});continue;}
+      if(!blk)continue; if(cells.length>1&&!blk.node)blk.node=cells[0];
+      const tg=CFG.FLUID_RE.test(label)?blk.f:CFG.NON_FLUID_RE.test(label)?blk.n:null;
+      if(tg)dates.forEach(d=>{const v=pct(r[dc[d]]);if(v!=null)tg[d]=v;});
+    }
+    if(blk)rows.push(blk); rows.forEach((b,i)=>{if(!b.node)b.node=`Node ${i+1}`;});
+    const has=dates.filter(d=>rows.some(r=>d in r.f||d in r.n));
+    if(rows.length&&has.length)return {rows,dates:has,maxD:has[has.length-1]};
+  }
+  throw new Error('Fluid file me Daily Trend dates / Fluid rows nahi mile');
+}
+
+// ================= State =================
+const S={dea:null,cpt:null,fl:null,ts:{},src:'',tab:'dea',nodes:(()=>{try{return Object.assign({},CFG.DEFAULT_NODE,JSON.parse(LS.get('rd-nodes')||'{}'));}catch(e){return {...CFG.DEFAULT_NODE};}})()};
+function save(){const o={dea:S.dea,cpt:S.cpt,fl:S.fl,rca:S.rca,ts:S.ts,src:S.src,ob:S.ob};try{window.localStorage.setItem('rd-model',JSON.stringify(o));}catch(e){try{LS.set('rd-model',JSON.stringify({...o,cpt:S.cpt&&{...S.cpt,det:null}}));}catch(e2){}}}
+function load(){try{const x=JSON.parse(LS.get('rd-model')||'null');if(x)Object.assign(S,x);}catch(e){}}
+
+// ================= Helpers for view =================
+const bpsOf=x=>x&&x.t?x.m/x.t*1e4:null;
+const fB=v=>v==null?'–':v.toFixed(1);
+const bCls=v=>v==null?'f':v>CFG.DEA_RED_BPS?'r':v===0?'g':'';
+const fP=v=>v==null?'–':v.toFixed(2)+'%';
+const pCls=v=>v==null?'f':v>CFG.FLUID_GOAL_PCT?'r':'g';
+function delta(c,p,unit,dec=1){if(c==null||p==null)return '<span style="color:#565959">— vs prev</span>';const df=c-p;
+  return `<span class="${df>0?'up':'dn'}">${df>0?'▲':df<0?'▼':'■'} ${Math.abs(df).toFixed(dec)}${unit}</span> <span style="color:#565959">vs prev week</span>`;}
+function deltaPct(c,p){if(!p)return '<span style="color:#565959">— vs prev</span>';const x=Math.round((c-p)/p*100);
+  return `<span class="${x>0?'up':'dn'}">${x>0?'▲':x<0?'▼':'■'} ${Math.abs(x)}%</span> <span style="color:#565959">vs prev week</span>`;}
+const future=d=>d>TODAY;
+function head(W,first,extra='Week'){
+  let h1=`<tr><th rowspan="2" style="text-align:left;left:0;z-index:3">${first}</th>`,h2='<tr class="h2">';
+  W.forEach((w,i)=>{h1+=`<th colspan="8" class="wk${i}">${w.n} <span style="font-weight:400;font-size:11px">(${dLbl(w.s)} – ${dLbl(w.e)})</span></th>`;
+    w.days.forEach(d=>h2+=`<th>${pad(d.getDate())}<br><small>${DOW[d.getDay()]}</small></th>`); h2+=`<th>${extra}</th>`;});
+  return h1+'</tr>'+h2+'</tr>';
+}
+
+// ---- DEA ----
+function deaCell(D,nd,d,ty){const x=((D.agg[nd]||{})[dKey(d)]||{});if(ty!=='All')return x[ty];const o={t:0,m:0};D.types.forEach(t=>{if(x[t]){o.t+=x[t].t;o.m+=x[t].m;}});return o.t?o:null;}
+function deaWeek(D,nd,w,ty){const o={t:0,m:0,r:CFG.REASONS.map(()=>0)};w.days.forEach(d=>(ty==='All'?D.types:[ty]).forEach(t=>{const x=((D.agg[nd]||{})[dKey(d)]||{})[t];if(x){o.t+=x.t;o.m+=x.m;x.r.forEach((v,k)=>o.r[k]+=v);}}));return o;}
+function viewDEA(full){
+  const D=S.dea; if(!D)return emptyMsg('DEA');
+  const W=weeks(D.maxD), nd=D.agg[S.nodes.dea]?S.nodes.dea:'ALL', T=[...D.types,'All'];
+  const lb=t=>t==='Premium'?'⭐ Premium':t==='Standard'?'📦 Standard':t==='Icon'?'💎 Icon':'Total';
+  let h=`<div class="kpis">${T.map(t=>{const c=bpsOf(deaWeek(D,nd,W[1],t)),p=bpsOf(deaWeek(D,nd,W[0],t));
+    return `<div class="kpi ${c==null?'':c>CFG.DEA_RED_BPS?'bad':'good'}"><div class="l">DEA ${lb(t)} — Current Week</div><div class="v ${bCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fB(c)} <small>bps</small></div>
+    <div class="d">${delta(c,p,' bps')}</div><div class="pw">Previous Week: <b>${fB(p)} bps</b> · Node: ${esc(nd)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  // Daily trend for selected node
+  h+=`<div class="sec">Daily Trend — ${esc(nd)}${D.till?` <span style="color:#c45500">· Data till: ${esc(D.till)}</span>`:''} <span class="legend">laal = ${CFG.DEA_RED_BPS} bps se upar</span></div><div class="wrap"><table>${head(W,'Type (bps)')}`;
+  T.forEach(t=>{h+=`<tr class="${t==='All'?'tot':''}"><td class="lbl">${lb(t)}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)||(D.till&&dKey(d)>D.till)){h+='<td class="f">·</td>';return;}const x=t==='All'?deaCell(D,nd,d,'All'):deaCell(D,nd,d,t),b=bpsOf(x);h+=`<td class="${bCls(b)}" title="${x?x.m+' miss / '+x.t+' units':''}">${fB(b)}</td>`;});const b=bpsOf(deaWeek(D,nd,w,t));h+=`<td class="wkc ${bCls(b)}">${fB(b)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  // Node-wise
+  h+=`<div class="sec">Node-wise — Week bps (Previous vs Current)</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th>${W.map((w,i)=>`<th colspan="${T.length}" class="wk${i}">${w.n}</th>`).join('')}<th rowspan="2">Δ Total</th><th rowspan="2">Miss units (Cur)</th></tr><tr class="h2">${W.map(()=>T.map(t=>`<th>${t==='All'?'Total':t}</th>`).join('')).join('')}</tr>`;
+  ['ALL',...D.order].forEach(n=>{const z=n.startsWith('▣'),cls=n==='ALL'?'tot':z?'zone':'';
+    h+=`<tr class="${cls}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td>`;
+    W.forEach(w=>T.forEach(t=>{const b=bpsOf(deaWeek(D,n,w,t));h+=`<td class="${bCls(b)}">${fB(b)}</td>`;}));
+    const c=bpsOf(deaWeek(D,n,W[1],'All')),p=bpsOf(deaWeek(D,n,W[0],'All'));
+    h+=`<td>${c==null||p==null?'–':`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(c-p).toFixed(1)}</span>`}</td><td>${deaWeek(D,n,W[1],'All').m.toLocaleString('en-IN')}</td></tr>`;});
+  h+='</table></div>';
+  // Reasons
+  const R=deaWeek(D,nd,W[1],'All').r, Rp=deaWeek(D,nd,W[0],'All').r, mx=Math.max(1,...R,...Rp);
+  h+=`<div class="sec">Miss Reasons — ${esc(nd)} (units) <span class="legend"><i style="background:#9aa7b4"></i>Prev <i style="background:#146eb4"></i>Current</span></div><div class="card">`;
+  CFG.REASONS.forEach((r,k)=>{h+=`<div class="bar"><div class="n" style="width:130px">${r}</div><div class="t"><i class="" style="width:${Rp[k]/mx*100}%;background:#9aa7b4;height:50%"></i><i style="width:${R[k]/mx*100}%;height:50%"></i></div><div class="v">${Rp[k]} → <b>${R[k]}</b></div></div>`;});
+  return h+'</div>';
+}
+// ---- CPT ----
+function cptVal(C,nd,d,sh){const x=((C.c[nd]||{})[dKey(d)]);if(!x)return 0;return sh==='Total'?x.Day+x.Night:x[sh];}
+const cptW=(C,nd,w,sh)=>w.days.reduce((a,d)=>a+cptVal(C,nd,d,sh),0);
+// ---- FCLM Inbound volume (collector laata hai) ----
+const okN=v=>{if(v==null||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));return isFinite(n)&&n>0?n:null;};   // sirf sahi number
+const obv=(nd,d)=>okN(((S.ob||{})[nd]||{})[dKey(d)]);
+const obW=(nd,w)=>{let s=0,n=0;w.days.forEach(d=>{const v=obv(nd,d);if(v!=null&&!future(d)){s+=v;n++;}});return n?s:null;};
+const dpmo=(m,v)=>okN(v)?Math.round(m/v*1e6):null;
+const dCls=v=>v==null?'f':v<=CFG.CPT_DPMO_GOAL?'g':'r';
+const fN=v=>v==null||!isFinite(Number(v))?'–':Number(v).toLocaleString('en-IN');
+function avgDpmo(C,nd,w){const a=w.days.filter(d=>!future(d)&&obv(nd,d)).map(d=>dpmo(cptVal(C,nd,d,'Total'),obv(nd,d)));return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;}
+let obAsked='';
+function askOB(nd,force){
+  if(!S.cpt||nd==='ALL')return;
+  const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const rc=new Date(TODAY); rc.setDate(rc.getDate()-3); const recent=dKey(rc);   // pichhle 3 din FCLM me baad me bhi badalte hain
+  const need=force?days:days.filter(k=>k>=recent||obv(nd,new Date(k+'T00:00:00'))==null);
+  const sig=nd+need.join();
+  if(!need.length||(!force&&obAsked===sig))return; obAsked=sig;
+  const msg={type:'rd-fclm',node:nd,days:need,force:!!force};
+  window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
+  S.obState='loading'; S.obErr='';
+}
+function viewCPT(full){
+  const C=S.cpt; if(!C)return emptyMsg('Dock CPT');
+  const W=weeks(C.maxD), nd=C.c[S.nodes.cpt]?S.nodes.cpt:'ALL';
+  const k=(l,c,p,cls='')=>`<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${c.toLocaleString('en-IN')}</div><div class="d">${deltaPct(c,p)}</div><div class="pw">Previous Week: <b>${p.toLocaleString('en-IN')}</b> · Node: ${esc(nd)}</div></div>`;
+  const ct=cptW(C,nd,W[1],'Total'),pt=cptW(C,nd,W[0],'Total');
+  askOB(nd);
+  const cOB=obW(nd,W[1]),pOB=obW(nd,W[0]),cD=dpmo(ct,cOB),pD=dpmo(pt,pOB),cA=avgDpmo(C,nd,W[1]),pA=avgDpmo(C,nd,W[0]);
+  const obMsg=nd==='ALL'?'Node chunein':S.obErr?S.obErr:S.obState==='loading'?'⏳ FCLM se load...':'FCLM data nahi';
+  const dk=(l,c,p,isD)=>`<div class="kpi ${isD&&c!=null?(c<=CFG.CPT_DPMO_GOAL?'good':'bad'):''}"><div class="l">${l}</div><div class="v ${isD?dCls(c):''}" style="display:inline-block;padding:0 6px;border-radius:5px">${c==null?`<span style="font-size:13px;color:#565959;font-weight:400">${obMsg}</span>`:fN(c)}</div><div class="d">${c!=null&&p!=null?(isD?delta(c,p,'',0):deltaPct(c,p)):''}</div><div class="pw">Previous Week: <b>${fN(p)}</b>${isD?' · Goal ≤ '+CFG.CPT_DPMO_GOAL:''}</div></div>`;
+  let h=`<div class="kpis">${k('Dock CPT Misses — Current Week',ct,pt,ct>pt?'bad':'good')}${k('☀ Day Shift ('+CFG.CPT_DAY_START+'–'+CFG.CPT_DAY_END+')',cptW(C,nd,W[1],'Day'),cptW(C,nd,W[0],'Day'))}${k('🌙 Night Shift',cptW(C,nd,W[1],'Night'),cptW(C,nd,W[0],'Night'))}${dk('📊 Week DPMO (Current)',cD,pD,true)}${dk('Avg DPMO / Day',cA,pA,true)}${dk('📥 Inbound Volume (FCLM)',cOB,pOB,false)}</div>`;
+  if(!full)return h;
+  const mx=Math.max(1,...W.flatMap(w=>w.days.map(d=>cptVal(C,nd,d,'Total'))));
+  const heat=v=>v?`background:rgba(209,50,18,${Math.min(.85,.12+v/mx*.7)});color:${v/mx>.55?'#fff':'#111'};font-weight:700`:'';
+  h+=`<div class="sec">Daily — ${esc(nd)} (Day / Night) ${nd!=='ALL'?'<button class="btn" id="obR" style="padding:4px 10px;font-size:12px;margin-left:8px" title="FCLM se saare din ka Inbound naya laao">🔄 Inbound dobara laao</button>':''}</div><div class="wrap"><table>${head(W,'Shift','Total')}`;
+  ['Day','Night','Total'].forEach(sh=>{h+=`<tr class="${sh==='Total'?'tot':''}"><td class="lbl">${sh==='Day'?'☀ Day':sh==='Night'?'🌙 Night':'Total'}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=cptVal(C,nd,d,sh);h+=`<td style="${sh!=='Total'?heat(v):''}">${v||'–'}</td>`;});h+=`<td class="wkc">${cptW(C,nd,w,sh)}</td>`;});h+='</tr>';});
+  h+=`<tr><td class="lbl">📥 Inbound (FCLM)</td>`;W.forEach(w=>{w.days.forEach(d=>{h+=future(d)?'<td class="f">·</td>':`<td>${fN(obv(nd,d))}</td>`;});h+=`<td class="wkc">${fN(obW(nd,w))}</td>`;});h+='</tr>';
+  h+=`<tr class="tot"><td class="lbl">DPMO</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=dpmo(cptVal(C,nd,d,'Total'),obv(nd,d));h+=`<td class="${dCls(v)}">${fN(v)}</td>`;});const v=dpmo(cptW(C,nd,w,'Total'),obW(nd,w));h+=`<td class="wkc ${dCls(v)}">${fN(v)}</td>`;});h+='</tr>';
+  h+='</table></div>';
+  // chart
+  h+=`<div class="sec">Trend <span class="legend"><i style="background:#146eb4"></i>Day <i style="background:#232f3e"></i>Night</span></div><div class="card"><div class="chart">`;
+  const days=W.flatMap(w=>w.days);
+  days.forEach(d=>{const a=cptVal(C,nd,d,'Day'),b=cptVal(C,nd,d,'Night');h+=`<div class="c">${future(d)?'':a+b}<div class="b stack" style="height:${(a+b)/mx*100}%"><div style="flex:${b};background:#232f3e;border-radius:4px 4px 0 0"></div><div style="flex:${a};background:#146eb4"></div></div></div>`;});
+  h+=`</div><div class="lab">${days.map(d=>`<div>${pad(d.getDate())}<br>${DOW[d.getDay()][0]}</div>`).join('')}</div></div>`;
+  // node-wise
+  h+=`<div class="sec">Node-wise — Weekly Misses</div><div class="wrap"><table><tr><th style="text-align:left;left:0;z-index:3">Node</th><th class="wk0">Prev Day</th><th class="wk0">Prev Night</th><th class="wk0">Prev Total</th><th class="wk1">Cur Day</th><th class="wk1">Cur Night</th><th class="wk1">Cur Total</th><th>Δ %</th></tr>`;
+  ['ALL',...C.nodes].sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:cptW(C,b,W[1],'Total')-cptW(C,a,W[1],'Total')).forEach(n=>{
+    const c=cptW(C,n,W[1],'Total'),p=cptW(C,n,W[0],'Total');
+    h+=`<tr class="${n==='ALL'?'tot':''}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td><td>${cptW(C,n,W[0],'Day')}</td><td>${cptW(C,n,W[0],'Night')}</td><td class="wkc">${p}</td><td>${cptW(C,n,W[1],'Day')}</td><td>${cptW(C,n,W[1],'Night')}</td><td class="wkc">${c}</td><td>${p?`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(Math.round((c-p)/p*100))}%</span>`:'–'}</td></tr>`;});
+  h+='</table></div>';
+  h+=trackTable(C,nd,W);
+  return h;
+}
+// ---- Tracking ID table ----
+const TT={q:'',day:'',sh:'',f:{},lim:200};
+function trackTable(C,nd,W){
+  if(!C.det)return '<div class="sec">CPT Miss — Tracking IDs</div><div class="empty">Tracking detail ke liye Ripple se dobara Refresh karein</div>';
+  const days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const q=TT.q.toLowerCase();
+  const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[])];
+  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1]));
+  const byDay={}; base.forEach(r=>byDay[r[1]]=(byDay[r[1]]||0)+1);
+  if(TT.day&&!days.includes(TT.day))TT.day='';
+  const FI=[0,5].filter(i=>i<cols.length&&!(i===0&&nd!=='ALL'));
+  const pass=(r,skip)=>(!TT.day||r[1]===TT.day)&&(!TT.sh||r[2]===TT.sh)&&(!q||r.join(' ').toLowerCase().includes(q))
+    &&Object.entries(TT.f).every(([i,v])=>+i===skip||!FI.includes(+i)||String(r[i]??'')===v);
+  const L=base.filter(r=>pass(r,-1)).sort((a,b)=>a[4]<b[4]?1:-1);
+  const dl=k=>{const d=new Date(k+'T00:00:00');return `${dLbl(d)} (${DOW[d.getDay()]})`;};
+  const active=!!(TT.day||TT.sh||TT.q||Object.keys(TT.f).some(i=>FI.includes(+i)));
+  let h=`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows${TT.day?' · '+dl(TT.day):''}</span></div>
+  <div class="ctrl" style="margin-bottom:8px">
+    <label style="font-size:12px;font-weight:700">Date <select id="ttD"><option value="">Saare din (${base.length})</option>${days.slice().reverse().map(d=>`<option value="${d}" ${d===TT.day?'selected':''}>${dl(d)} · ${byDay[d]||0}</option>`).join('')}</select></label>
+    <label style="font-size:12px;font-weight:700">Shift <select id="ttS"><option value="">Day + Night</option><option ${TT.sh==='Day'?'selected':''}>Day</option><option ${TT.sh==='Night'?'selected':''}>Night</option></select></label>
+    <input id="ttQ" placeholder="🔍 Tracking ID / lane search" value="${esc(TT.q)}" style="padding:7px 10px;border:1px solid #c5ccd3;border-radius:6px;min-width:240px">
+    ${active?'<button class="btn" id="ttC">✖ Filter hatao</button>':''}
+    <button class="btn" id="ttX">⬇ Tracking IDs Excel${active?' (filtered)':''}</button>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${days.map(d=>`<button class="btn ttc" data-d="${d}" style="padding:4px 10px;font-size:12px;${d===TT.day?'background:#232f3e;color:#fff;border-color:#232f3e':''}">${dl(d)} <b>${byDay[d]||0}</b></button>`).join('')}</div>
+  <div class="wrap" style="max-height:520px"><table><tr>${cols.map(c=>`<th style="text-align:left">${esc(c)}</th>`).join('')}</tr>
+  <tr class="h2">${cols.map((c,i)=>{if(!FI.includes(i))return '<th></th>';
+    const vals=[...new Set(base.filter(r=>pass(r,i)).map(r=>String(r[i]??'')))].sort();
+    return `<th style="padding:3px 4px"><select class="ttf" data-i="${i}" style="width:100%;min-width:90px;font-size:11px;padding:2px;${TT.f[i]!=null?'background:#ffd480':''}"><option value="__ALL">(All)</option>${vals.map(v=>`<option value="${esc(v)}" ${TT.f[i]===v?'selected':''}>${esc(v||'(blank)')}</option>`).join('')}</select></th>`;}).join('')}</tr>`;
+  L.slice(0,TT.lim).forEach(r=>{h+=`<tr>${r.slice(0,cols.length).map((v,i)=>`<td style="text-align:left${i===3?';font-family:monospace;font-weight:700':''}">${esc(v)}</td>`).join('')}</tr>`;});
+  if(!L.length)h+=`<tr><td colspan="${cols.length}" style="padding:20px;color:#565959">Is filter me koi CPT miss nahi</td></tr>`;
+  h+='</table></div>';
+  if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Aur dikhao (${(L.length-TT.lim).toLocaleString('en-IN')} baaki)</button></div>`;
+  setTimeout(()=>{
+    const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},350);};}
+    $('ttD')&&($('ttD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
+    $('ttS')&&($('ttS').onchange=e=>{TT.sh=e.target.value;TT.lim=200;render();});
+    $('ttM')&&($('ttM').onclick=()=>{TT.lim+=500;render();});
+    $('ttC')&&($('ttC').onclick=()=>{TT.day='';TT.sh='';TT.q='';TT.f={};TT.lim=200;render();});
+    document.querySelectorAll('.ttc').forEach(b=>b.onclick=()=>{TT.day=TT.day===b.dataset.d?'':b.dataset.d;TT.lim=200;render();});
+    document.querySelectorAll('.ttf').forEach(s=>s.onchange=()=>{const i=s.dataset.i;if(s.value==='__ALL')delete TT.f[i];else TT.f[i]=s.value;TT.lim=200;render();});
+    $('ttX')&&($('ttX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([cols,...L.map(r=>r.slice(0,cols.length))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CPT Tracking IDs');XLSX.writeFile(wb,`CPT_Miss_TrackingIDs_${nd}_${TT.day||'all'}.xlsx`);});
+  },0);
+  return h;
+}
+// ---- Fluid ----
+function flWeek(r,k,w){let a=0,b=0,c=0,n=0;w.days.forEach(d=>{const x=r[k][dKey(d)];if(x==null)return;const t=r.t[dKey(d)];if(t){a+=x*t;b+=t;}c+=x;n++;});return b?a/b:n?c/n:null;}
+function flRow(){const F=S.fl;if(!F)return null;return F.rows.find(r=>r.node===S.nodes.fl)||F.rows.find(r=>r.node==='INFC')||F.rows[0];}
+function viewFL(full){
+  const F=S.fl; if(!F)return emptyMsg('Fluid Compliance');
+  const W=weeks(F.maxD), R=flRow();
+  const TY=[['f','💧 Non Fluid in Fluid'],['n','📦 Fluid in Non Fluid']];
+  let h=`<div class="kpis">${TY.map(([k,l])=>{const c=flWeek(R,k,W[1]),p=flWeek(R,k,W[0]);
+    return `<div class="kpi ${c==null?'':c>CFG.FLUID_GOAL_PCT?'bad':'good'}"><div class="l">${l} — Current Week</div><div class="v ${pCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fP(c)}</div><div class="d">${delta(c,p,'%',2)}</div><div class="pw">Previous Week: <b>${fP(p)}</b> · Goal ≤ ${CFG.FLUID_GOAL_PCT}% · ${esc(R.node)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  h+=`<div class="sec">Daily — ${esc(R.node)} <span class="legend">laal = ${CFG.FLUID_GOAL_PCT}% se upar</span></div><div class="wrap"><table>${head(W,'Type (%)')}`;
+  TY.forEach(([k,l])=>{h+=`<tr><td class="lbl">${l}</td>`;W.forEach(w=>{w.days.forEach(d=>{const v=R[k][dKey(d)];h+=future(d)?'<td class="f">·</td>':`<td class="${pCls(v)}">${fP(v)}</td>`;});const v=flWeek(R,k,w);h+=`<td class="wkc ${pCls(v)}">${fP(v)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  h+=`<div class="sec">Node-wise — Weekly Compliance</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th><th colspan="2" class="wk0">Previous Week</th><th colspan="2" class="wk1">Current Week</th></tr><tr class="h2"><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th></tr>`;
+  F.rows.forEach(r=>{h+=`<tr class="${r.node==='INFC'?'tot':''}"><td class="lbl">${esc(r.node)}</td>`;W.forEach(w=>['f','n'].forEach(k=>{const v=flWeek(r,k,w);h+=`<td class="${pCls(v)}">${fP(v)}</td>`;}));h+='</tr>';});
+  return h+'</table></div>';
+}
+function emptyMsg(n){return `<div class="empty">${n} ka data abhi nahi hai. <b>🔄 Ripple se Refresh</b> dabayein ya <b>📂 Upload</b> se file daalein.</div>`;}
+
+// ---- Overview ----
+function viewOV(){
+  if(!S.dea&&!S.cpt&&!S.fl&&!S.rca)return `<div class="empty" style="padding:60px"><div style="font-size:40px">📊</div><h2 style="color:#232f3e">Ripple Compliance Dashboard</h2>
+   <p><b>Option 1:</b> "Ripple Data Collector" userscript install karke <b>🔄 Ripple se Refresh</b> dabayein — teeno reports Ripple se khud aa jayengi.</p>
+   <p><b>Option 2:</b> <b>📂 Upload</b> dabakar Ripple ki raw files drop karein.</p></div>`;
+  let h='<div class="sec">🚚 DEA Miss</div>'+viewDEA(false)+'<div class="sec">🔍 DEA RCA — Pivot</div>'+viewRCA(false)+'<div class="sec">⏱ Dock CPT Misses</div>'+viewCPT(false)+'<div class="sec">💧 Fluid / Non-Fluid Compliance</div>'+viewFL(false);
+  // Top offenders
+  h+='<div class="sec">Is hafte ke Top Nodes (sabse kharab)</div><div class="grid3">';
+  if(S.dea){const D=S.dea,W=weeks(D.maxD);const L=D.nodes.map(n=>({n,v:bpsOf(deaWeek(D,n,W[1],'All'))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>DEA Miss (bps)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.DEA_RED_BPS?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(1)}</div></div>`).join('')||'–'}</div>`;}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD);const L=C.nodes.map(n=>({n,v:cptW(C,n,W[1],'Total')})).filter(x=>x.v).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Dock CPT Misses</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="r2" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v}</div></div>`).join('')||'Koi miss nahi 🎉'}</div>`;}
+  if(S.fl){const F=S.fl,W=weeks(F.maxD);const L=F.rows.filter(r=>r.node!=='INFC').map(r=>({n:r.node,v:flWeek(r,'f',W[1])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(CFG.FLUID_GOAL_PCT,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Non Fluid in Fluid (%)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.FLUID_GOAL_PCT?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(2)}%</div></div>`).join('')||'–'}</div>`;}
+  return h+'</div>';
+}
+
+// ================= DEA RCA (original DEA RCA script ki tables — bilkul same) =================
+const RCA_COLS=['week','pdd','tracking_id','Fluid/Non-Fluid','FC Controllable/FC Non-Controllable','ob_lane','ship_option_group','route','lane2','Missshort Lane','Remarks','bucket','sub_bucket','parent_container_label'];
+const RCA_CSS=`<style>
+   #rca-panel .hd{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#232f3e;color:#fff;padding:12px 18px;border-radius:12px 12px 0 0}
+   #rca-panel .hd select{padding:5px 10px;border-radius:6px;border:0;font-weight:600}
+   #rca-panel .xb{background:#c40000;color:#fff;border:0;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:700}
+   #rca-panel .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:14px 16px 4px}
+   #rca-panel .k{background:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-top:4px solid #37475a}
+   #rca-panel .k .l{font-size:11px;color:#565959;text-transform:uppercase;font-weight:700;letter-spacing:.4px}
+   #rca-panel .k .v{font-size:26px;font-weight:800;margin-top:2px} #rca-panel .k .s{font-size:11.5px;color:#565959}
+   #rca-panel .sec{font-size:14px;font-weight:800;margin:14px 16px 8px;padding-left:8px;border-left:4px solid #ff9900;color:#232f3e}
+   #rca-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:0 16px}
+   #rca-panel .cd{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+   #rca-panel .cd h4{margin:0;padding:9px 14px;background:#37475a;color:#fff;font-size:13px;display:flex;justify-content:space-between}
+   #rca-panel .cd table{width:100%;border-collapse:collapse}
+   #rca-panel .cd td{padding:7px 14px;border-bottom:1px solid #eef0f0;font-size:12.5px;background:#fff!important}
+   #rca-panel .cd tr.gt td{background:#eef1f4!important}
+   #rca-panel .cd td.n{text-align:right;font-weight:700;width:52px} #rca-panel .cd td.p{text-align:right;color:#565959;width:52px;font-size:11.5px}
+   #rca-panel .cd tr.gt td{background:#eef1f4;font-weight:800;border-top:2px solid #c5ccd3}
+   #rca-panel .bar{height:7px;border-radius:4px;margin-top:4px;background:#eef0f0;overflow:hidden} #rca-panel .bar i{display:block;height:100%;border-radius:4px}
+   #rca-panel .mx{border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08);white-space:nowrap}
+   #rca-panel .mx th{background:#37475a;color:#fff;padding:7px 10px;font-weight:600;position:sticky;top:0}
+   #rca-panel .mx td{padding:6px 10px;border-bottom:1px solid #eef0f0;text-align:center}
+   #rca-panel .mx td.lb{text-align:left;font-weight:700} #rca-panel .mx tr.grp td{background:#f7f8fa;font-weight:800}
+   #rca-panel .mx tr.gt td{background:#232f3e;color:#fff;font-weight:800}
+   #rca-panel .raw{border-collapse:collapse;background:#fff;white-space:nowrap;font-size:12px}
+   #rca-panel .raw th{background:#37475a;color:#fff;padding:6px 9px;position:sticky;top:0;font-weight:600}
+   #rca-panel .raw td{padding:5px 9px;border-bottom:1px solid #eef0f0} #rca-panel .raw tr:nth-child(even) td{background:#fafbfc}
+   #rca-panel .tg{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+  </style>`;
+const rcaCnt=(rows,k)=>Object.entries(rows.reduce((m,r)=>{const v=r[k]==null||r[k]===''?'(blank)':String(r[k]);m[v]=(m[v]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
+function rcaDates(rows){
+  const out=[];const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-2);const st=new Date(t);st.setDate(t.getDate()-t.getDay());
+  for(let i=0;i<7;i++){const d=new Date(st);d.setDate(st.getDate()+i);out.push(dKey(d));}
+  rows.forEach(r=>{const d=String(r.pdd||'').slice(0,10);if(d&&!out.includes(d))out.push(d);});
+  return out.sort();
+}
+function rcaMatrix(rs,ds){
+  const C='FC Controllable/FC Non-Controllable',T=rs.length||1;
+  const row=(lbl,f,cls,pl)=>{const x=rs.filter(f);
+    return `<tr class="${cls}"><td class="lb" style="padding-left:${pl}px">${lbl}</td>${ds.map(d=>{const n=x.filter(r=>String(r.pdd||'').slice(0,10)===d).length;return `<td>${n||''}</td>`;}).join('')}<td><b>${x.length}</b></td><td>${(x.length/T*100).toFixed(1)}</td></tr>`;};
+  let h=`<table class="mx" style="width:100%"><tr><th style="text-align:left">Controllable / Remarks</th>${ds.map(d=>`<th>${d}</th>`).join('')}<th>Total</th><th>%</th></tr>`;
+  ['FC Controllable','FC Non-Controllable'].forEach(g=>{
+    if(!rs.some(r=>r[C]===g))return;
+    h+=row(esc(g),r=>r[C]===g,'grp',10);
+    rcaCnt(rs.filter(r=>r[C]===g),'Remarks').forEach(([rm])=>h+=row(esc(rm),r=>r[C]===g&&String(r.Remarks)===rm,'',28));
+  });
+  return h+row('Grand Total',()=>true,'gt',10)+'</table>';
+}
+function viewRCA(full){
+  const R=S.rca; if(!R||!R.rows||!R.rows.length)return emptyMsg('DEA RCA')+(full?'<div style="text-align:center;margin-top:10px"><button class="btn o" id="rcaRun">🔍 DEA RCA chalao</button></div>':'');
+  const rows=R.rows, week=R.week||'', dates=rcaDates(rows), f=S.rcaPdd||'ALL';
+  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f), T=rs.length||1, ds=f==='ALL'?dates:[f];
+  if(!full)return `<div id="rca-panel" style="background:none">${RCA_CSS}<div style="overflow:auto">${rcaMatrix(rs,ds)}</div></div>`;
+  const sum=(k,t)=>{const l=rcaCnt(rs,k);
+    return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
+  const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
+  return `<div id="rca-panel" style="background:#f3f5f7;border-radius:12px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
+   <div class="hd"><b style="font-size:17px">🔍 Post Slam DEA Miss — RCA <span style="font-weight:400;font-size:12px;color:#c8d1db">Week ${esc(week)}</span></b>
+    <span style="display:flex;gap:8px;align-items:center">pdd <select id="rca-pdd"><option value="ALL">(All)</option>${dates.map(opt).join('')}</select>
+    <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">⬇ Base File</button>
+    <button id="rca-dls" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">⬇ Summary</button>
+    <button id="rcaRun" style="background:#fff;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">🔄 RCA chalao</button></span></div>
+   <div class="sec">📊 Pivot</div><div style="padding:0 16px;overflow:auto">${rcaMatrix(rs,ds)}</div>
+   <div class="sec">📋 Summary — Week ${esc(week)} · Total miss ${rs.length}</div>
+   <div class="grid">${sum('Remarks','Remarks')}${sum('FC Controllable/FC Non-Controllable','Controllable')}${sum('Fluid/Non-Fluid','Fluid')}${sum('bucket','Bucket')}${sum('Missshort Lane','Missshort Lane')}${sum('ob_lane','Lane (ob_lane)')}</div>
+   <div class="sec" style="display:flex;align-items:center;gap:10px">📄 RCA — <span id="rca-rn">${rs.length}</span> rows
+     <span style="font-size:12px;font-weight:600;margin-left:12px">PDD</span>
+     <select id="rca-pdd2" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600"><option value="ALL">(All)</option>${dates.map(d=>`<option>${d}</option>`).join('')}</select></div>
+   <div style="margin:0 16px;overflow:auto;max-height:55vh;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)"><table class="raw">
+     <tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>
+     <tr class="flt">${cols.map((c,i)=>`<th style="top:31px;background:#4a5b6e;padding:3px 4px"><select data-i="${i}" style="width:100%;min-width:80px;font-size:11px;padding:2px;border-radius:4px;border:0"><option value="__ALL">(All)</option>${[...new Set(rs.map(r=>String(r[c]??'')))].sort().map(v=>`<option value="${esc(v)}">${esc(v||'(blank)')}</option>`).join('')}</select></th>`).join('')}</tr>
+     <tbody id="rca-rb"></tbody></table></div></div>`;
+}
+function rcaWire(){
+  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent===window){toast('GitHub page se RCA nahi chal sakta — Ripple par "DEA RCA" button chalayein, phir RCA file 📂 Upload se daalein',8000);return;}window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA Ripple par chal raha hai… khatam hote hi yahan aa jayega',6000);};
+  const p=document.getElementById('rca-panel'); if(!p||!S.rca||!$('rca-pdd'))return;
+  const rows=S.rca.rows, week=S.rca.week||'', cols=RCA_COLS, f=S.rcaPdd||'ALL';
+  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f);
+  $('rca-pdd').onchange=e=>{S.rcaPdd=e.target.value;render();};
+  const rb=$('rca-rb'), s2=$('rca-pdd2'), fsel=[...p.querySelectorAll('tr.flt select')];
+  const drawRows=()=>{const v=s2.value;const act=fsel.filter(x=>x.value!=='__ALL').map(x=>[cols[+x.dataset.i],x.value]);
+    const rr=rs.filter(r=>(v==='ALL'||String(r.pdd||'').slice(0,10)===v)&&act.every(([c,val])=>String(r[c]??'')===val));
+    fsel.forEach(x=>x.style.background=x.value!=='__ALL'?'#ffd480':'#fff');
+    $('rca-rn').textContent=rr.length; rb.innerHTML=rr.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')}</tr>`).join('');};
+  s2.onchange=drawRows; fsel.forEach(x=>x.onchange=drawRows); drawRows();
+  $('rca-dlb').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rs,{header:cols}),'RCA');XLSX.writeFile(wb,`DEA_RCA_Base_${week}.xlsx`);};
+  $('rca-dls').onclick=()=>{
+    const days=f==='ALL'?rcaDates(rows):[f], C='FC Controllable/FC Non-Controllable', T=rs.length||1;
+    const line=(lbl,x)=>[lbl,...days.map(d=>x.filter(r=>String(r.pdd||'').slice(0,10)===d).length||''),x.length,+(x.length/T*100).toFixed(1)];
+    const PV=[[`DEA RCA — Week ${week}`],[],['Controllable / Remarks',...days,'Total','%']];
+    ['FC Controllable','FC Non-Controllable'].forEach(g=>{const gr=rs.filter(r=>r[C]===g);if(!gr.length)return;PV.push(line(g,gr));rcaCnt(gr,'Remarks').forEach(([rm])=>PV.push(line('    '+rm,gr.filter(r=>String(r.Remarks)===rm))));});
+    PV.push(line('Grand Total',rs));
+    const SM=[[`DEA RCA Summary — Week ${week}`],['Total miss',rs.length],[]];
+    [['Remarks','Remarks'],['Controllable',C],['Fluid','Fluid/Non-Fluid'],['Bucket','bucket'],['Missshort Lane','Missshort Lane'],['Lane (ob_lane)','ob_lane']].forEach(([t,k])=>{SM.push([t,'Count','%']);rcaCnt(rs,k).forEach(([v,n])=>SM.push([v,n,+(n/T*100).toFixed(1)]));SM.push(['Total',rs.length,100],[]);});
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(PV),'Pivot');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(SM),'Summary');XLSX.writeFile(wb,`DEA_RCA_Summary_${week}.xlsx`);};
+}
+
+function render(){
+  const fill=(id,key,list,allLbl)=>{const el=$(id);if(!el)return;const cur=S.nodes[key];
+    el.innerHTML=(allLbl?`<option value="ALL">${allLbl}</option>`:'')+list.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+    if(list.includes(cur))el.value=cur;else if(allLbl)el.value='ALL';};
+  fill('nDEA','dea',S.dea?S.dea.nodes:[CFG.DEFAULT_NODE.dea],'All Nodes');
+  fill('nCPT','cpt',S.cpt?S.cpt.nodes:[CFG.DEFAULT_NODE.cpt],'All Nodes');
+  fill('nFL','fl',S.fl?S.fl.rows.map(r=>r.node):[CFG.DEFAULT_NODE.fl],'');
+  const ts=Object.entries(S.ts).map(([k,v])=>`${k.toUpperCase()}: ${new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`).join(' · ');
+  const _last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));const _age=_last?Math.round((Date.now()-_last)/60000):null;
+  $('sub').textContent=(_age!=null?(_age<1?'Abhi update hua':_age<60?_age+' min pehle update':Math.round(_age/60)+' ghante pehle update')+(_age>STALE_MIN?' (purana) · ':' · '):'')+(ts?'Updated — '+ts:'DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance')+(S.src?` (${S.src})`:'');
+  $('fDEA').className=S.dea?'ok':''; $('fCPT').className=S.cpt?'ok':''; $('fFL').className=S.fl?'ok':''; if($('fRCA'))$('fRCA').className=S.rca?'ok':'';
+  try{$('view').innerHTML={ov:viewOV,dea:()=>viewDEA(true),rca:()=>viewRCA(true),cpt:()=>viewCPT(true),fl:()=>viewFL(true)}[S.tab]();}
+  catch(e){console.error(e);$('view').innerHTML=`<div class="empty">Error: ${esc(e.message)}</div>`;}
+  try{rcaWire();}catch(e){}
+  const obR=$('obR'); if(obR)obR.onclick=()=>{const nd=S.nodes.cpt; if(S.ob)delete S.ob[nd]; save(); askOB(nd,true); toast('FCLM se '+nd+' ka Inbound dobara aa raha hai…',5000); render();};
+}
+
+// ================= Upload =================
+async function readFile(f){
+  const buf=await f.arrayBuffer(), h=new Uint8Array(buf.slice(0,2));
+  if(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)){
+    const wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true,dense:true});
+    return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}));
+  }
+  return [{name:'csv',rows:parseCSV(new TextDecoder().decode(buf))}];
+}
+function detect(sheets){
+  for(const s of sheets){const H=(s.rows[0]||[]).map(x=>norm(x));
+    if(H.includes('remarks')&&H.includes('missshortlane')){const hd=s.rows[0];return{type:'rca',rows:s.rows.slice(1).map(r=>Object.fromEntries(hd.map((k,i)=>[k,r[i] instanceof Date?dKey(r[i]):r[i]])))};}
+    if(H.includes('postslammissedunits'))return{type:'dea',rows:s.rows};
+    if(H.includes('cptdate')&&H.includes('cptday'))return{type:'cpt',rows:s.rows};}
+  const txt=sheets.map(s=>s.rows.slice(0,200).map(r=>r.join(' ')).join(' ')).join(' ');
+  if(/fluid/i.test(txt))return{type:'fl',sheets:sheets.map(s=>s.rows.map(r=>r.map(c=>c instanceof Date?dKey(c):c)))};
+  return null;
+}
+async function handleFiles(list){
+  const cptRows=[];let n=0;
+  for(const f of list){
+    try{const d=detect(await readFile(f));
+      if(!d){toast(`"${f.name}" pehchani nahi gayi`);continue;}
+      if(d.type==='dea'){S.dea=parseDEA(d.rows);S.ts.dea=Date.now();n++;}
+      if(d.type==='rca'){S.rca={rows:d.rows,week:(d.rows[0]||{}).week||'',t:Date.now()};S.ts.rca=Date.now();n++;}
+      if(d.type==='cpt'){cptRows.length?cptRows.push(...d.rows.slice(1)):cptRows.push(...d.rows);}
+      if(d.type==='fl'){S.fl=parseFluid(d.sheets);S.ts.fl=Date.now();n++;}
+    }catch(e){console.error(e);toast(f.name+': '+e.message,6000);}
+  }
+  if(cptRows.length){try{S.cpt=parseCPT(cptRows);S.ts.cpt=Date.now();n++;}catch(e){toast(e.message,6000);}}
+  S.src='upload'; save(); render(); if(n)toast(`✅ ${n} report load ho gayi`);
+}
+// ================= Ripple Collector bridge =================
+// Userscript is page par "rd-data" bhejti hai (window.postMessage)
+window.addEventListener('message',ev=>{
+  const m=ev.data; if(!m||typeof m!=='object')return;
+  if(m.type==='rd-hello'){$('conn').textContent='Collector: connected ✅';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Data purana hai — Ripple se naya data aa raha hai…',5000);$('refresh').click();}},2500);}}
+  if(m.type==='rd-status'){$('refresh').textContent='⏳ '+m.text;$('refresh').disabled=true;}
+  if(m.type==='rd-error'){toast('Ripple: '+m.text,8000);$('refresh').textContent='🔄 Ripple se Refresh';$('refresh').disabled=false;}
+  if(m.type==='rd-fclm-data'){S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,250);}
+  if(m.type==='rd-data'&&m.data){
+    const x=m.data;let ok=[];
+    try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
+    try{if(x.cpt){S.cpt=parseCPT(x.cpt);S.ts.cpt=x.ts.cpt;ok.push('CPT');}}catch(e){toast('CPT: '+e.message,6000);}
+    try{if(x.fl){S.fl=parseFluid(x.fl);S.ts.fl=x.ts.fl;ok.push('Fluid');}}catch(e){toast('Fluid: '+e.message,6000);}
+    try{if(x.rca&&x.rca.rows){x.rca.rows.forEach(r=>{if(/^seal switch/i.test(String(r.Remarks||'')))r.Remarks=String(r.Remarks).replace(/\s*\(\s*movement failed user nahi mila\s*\)\s*$/i,'');});S.rca=x.rca;S.ts.rca=x.rca.t||Date.now();ok.push('RCA');}}catch(e){toast('RCA: '+e.message,6000);}
+    S.src='Ripple live'; save(); render();
+    $('refresh').textContent='🔄 Ripple se Refresh';$('refresh').disabled=false;
+    if(ok.length&&!m.silent)toast('✅ Ripple se update: '+ok.join(', '));
+  }
+});
+$('refresh').onclick=()=>{
+  if(!$('conn').classList.contains('ok')){toast('Pehle "Ripple Data Collector" userscript install karein (Tampermonkey). Tab tak 📂 Upload use karein.',7000);return;}
+  window.postMessage({type:'rd-refresh'},'*'); if(window.parent!==window)window.parent.postMessage({type:'rd-refresh'},'*');
+};
+
+// ================= Excel export =================
+$('xls').onclick=()=>{
+  const wb=XLSX.utils.book_new();
+  if(S.dea){const D=S.dea,W=weeks(D.maxD),T=[...D.types,'All'];const a=[['Node',...W.flatMap(w=>T.map(t=>`${w.n} ${t} bps`))]];
+    ['ALL',...D.order].forEach(n=>a.push([n,...W.flatMap(w=>T.map(t=>{const b=bpsOf(deaWeek(D,n,w,t));return b==null?'':+b.toFixed(2);}))]));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'DEA Miss');}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD),days=W.flatMap(w=>w.days);const a=[['Node','Shift',...days.map(dKey)]];
+    ['ALL',...C.nodes].forEach(n=>['Day','Night','Total'].forEach(sh=>a.push([n,sh,...days.map(d=>cptVal(C,n,d,sh))])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Dock CPT');}
+  if(S.fl){const F=S.fl;const a=[['Node','Type',...F.dates]];F.rows.forEach(r=>{a.push([r.node,'Non Fluid in Fluid %',...F.dates.map(d=>r.f[d]??'')]);a.push([r.node,'Fluid in Non Fluid %',...F.dates.map(d=>r.n[d]??'')]);});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Fluid Compliance');}
+  if(!wb.SheetNames.length)return toast('Export ke liye data nahi hai');
+  XLSX.writeFile(wb,`Ripple_Dashboard_${dKey(new Date())}.xlsx`);
+};
+
+// ================= UI wiring =================
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));render();};
+[['nDEA','dea'],['nCPT','cpt'],['nFL','fl']].forEach(([id,k])=>$(id).onchange=e=>{S.nodes[k]=e.target.value;LS.set('rd-nodes',JSON.stringify(S.nodes));render();});
+$('upl').onclick=()=>$('drop').classList.toggle('hide');
+const dz=$('drop');
+dz.onclick=()=>$('fileIn').click();
+$('fileIn').onchange=e=>handleFiles([...e.target.files]);
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hide');dz.classList.add('hot');}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hot');}));
+document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot');if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
+
+load();
+if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
+Object.values(S.ob||{}).forEach(o=>Object.keys(o).forEach(k=>{if(okN(o[k])==null)delete o[k];}));   // NaN / khali values hatao -> dobara FCLM se   // purana (galat) Inbound cache saaf
+render();
+setInterval(()=>{if(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName))return;render();},60000);
+window.postMessage({type:'rd-ping'},'*');   // collector ko batao page ready hai
+if(window.parent!==window){   // Ripple ke andar khula hai
+  window.parent.postMessage({type:'rd-ready'},'*');
+  const x=document.createElement('button');x.className='btn';x.textContent='✖ Close';x.onclick=()=>window.parent.postMessage({type:'rd-close'},'*');
+  document.querySelector('.ctrl').appendChild(x);
+}
+</script>
+
+
+</body></html>
