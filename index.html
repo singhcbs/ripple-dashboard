@@ -1164,7 +1164,9 @@ function inbNote(on,err){   // inbound volume loads in the background; the dashb
   const b=$('refresh'); if(b&&b.disabled&&/inbound/i.test(b.textContent)){b.disabled=false;b.textContent=rLbl();}
 }
 function setStatus(cls,main,sub){const b=$('stbox');if(!b)return;b.className='stbox '+(cls||'');b.innerHTML=esc(main)+(sub?`<small>${esc(sub)}</small>`:'');}
-function siteList(){const s=new Set();if(S.dea)S.dea.nodes.forEach(n=>s.add(n));if(S.cpt)S.cpt.nodes.forEach(n=>s.add(n));if(S.fl)S.fl.rows.forEach(r=>s.add(r.node));if(!s.size)Object.values(CFG.DEFAULT_NODE).forEach(n=>s.add(n));return [...s].sort();}
+const tabKey=()=>S.tab==='cpt'?'cpt':S.tab==='fl'?'fl':'dea';   // DEA Miss + DEA RCA share the DEA node
+function siteList(){const k=tabKey();let L=k==='dea'?(S.dea?S.dea.nodes:[]):k==='cpt'?(S.cpt?S.cpt.nodes:[]):(S.fl?S.fl.rows.map(r=>r.node):[]);
+  L=[...new Set(L)].sort();if(!L.length)L=[CFG.DEFAULT_NODE[k]];return L;}
 const wkNo=d=>{const j=new Date(d.getFullYear(),0,1);const doy=Math.round((d-j)/864e5);return Math.floor((doy+j.getDay())/7)+1;};
 const mkW=k=>{const s=new Date(k+'T00:00:00'),days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d);}return{s,e:days[6],days};};
 const wkLbl=k=>{const w=mkW(k);return `Wk ${wkNo(w.s)} · ${dLbl(w.s)} – ${dLbl(w.e)}`;};
@@ -1179,8 +1181,9 @@ function weekList(){   // Sundays from the earliest data date to the current wee
   return out;
 }
 function renderPanel(){
-  const cs=$('cSite');if(!cs)return;const L=siteList(),cur=S.nodes.cpt&&S.nodes.cpt!=='ALL'?S.nodes.cpt:L[0];
-  cs.innerHTML=L.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+  const cs=$('cSite');if(!cs)return;const tk=tabKey(),L=siteList(),allOk=tk!=='fl';
+  let cur=S.nodes[tk];if(!(cur==='ALL'&&allOk)&&!L.includes(cur))cur=L.includes(CFG.DEFAULT_NODE[tk])?CFG.DEFAULT_NODE[tk]:L[0];
+  cs.innerHTML=(allOk?`<option value="ALL" ${cur==='ALL'?'selected':''}>All nodes</option>`:'')+L.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
   const WL=weekList();if(S.selWeek&&!WL.includes(S.selWeek))S.selWeek=null;
   $('cWeek').innerHTML=`<option value="">Previous vs current week (default)</option>`+WL.map((k,i)=>`<option value="${k}" ${k===S.selWeek?'selected':''}>${esc(wkLbl(k))}${i===0?' (current)':''}</option>`).join('');
   $('cWkClr').classList.toggle('hide',!S.selWeek);
@@ -1217,7 +1220,7 @@ function weekTable(site,WL){
   box.querySelectorAll('tr.pick').forEach(r=>r.onclick=()=>selWeek(r.dataset.k===S.selWeek?null:r.dataset.k));
 }
 function selWeek(k){S.selWeek=k||null;TT.day='';TT.lim=200;obAsked='';render();}
-$('cSite').onchange=e=>{const n=e.target.value;['dea','cpt','fl'].forEach(k=>S.nodes[k]=n);LS.set('rd-nodes',JSON.stringify(S.nodes));render();};
+$('cSite').onchange=e=>{S.nodes[tabKey()]=e.target.value;LS.set('rd-nodes',JSON.stringify(S.nodes));render();};   // changes only the open tab's node
 $('cWeek').onchange=e=>selWeek(e.target.value);
 $('cWkClr').onclick=()=>selWeek(null);
 
