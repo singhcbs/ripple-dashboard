@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v1.9.6</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v1.9.7</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1121,9 +1121,9 @@ async function handleFiles(list){
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
   if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);$('refresh').click();}},2500);}}
-  if(m.type==='rd-status'){const t=String(m.text||'');if(/done/i.test(t)){$('refresh').textContent=RLBL;$('refresh').disabled=false;}else{$('refresh').textContent=stLabel(t)+'…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
+  if(m.type==='rd-status'){const t=String(m.text||'');if(/done/i.test(t)){$('refresh').textContent=RLBL;$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent=stLabel(t)+'…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=RLBL;$('refresh').disabled=false;}
-  if(m.type==='rd-fclm-data'){S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,250);}
+  if(m.type==='rd-fclm-data'){S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
   if(m.type==='rd-data'&&m.data){
     const x=m.data;let ok=[];
     try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
@@ -1228,7 +1228,7 @@ load();
 if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
 Object.values(S.ob||{}).forEach(o=>Object.keys(o).forEach(k=>{if(okN(o[k])==null)delete o[k];}));   // drop NaN / empty values so they are fetched again   // clear old inbound cache
 render();
-setInterval(()=>{if(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName))return;render();},60000);
+setInterval(()=>{if(document.hidden||(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName)))return;render();},120000);
 window.postMessage({type:'rd-ping'},'*');   // tell the collector the page is ready
 if(window.parent!==window){   // opened inside Ripple
   window.parent.postMessage({type:'rd-ready'},'*');
