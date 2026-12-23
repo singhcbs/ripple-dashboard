@@ -33,19 +33,6 @@
   --global-navbar-foreground-color: #5A5A5B !important;
   --chat-column-base: 720px !important;
   --chat-column-max: 720px !important;
-  --z-subtask-modal: 10000 !important;
-  --z-above-subtask-modal: 10001 !important;
-  --react-pdf-text-layer: 1 !important;
-  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
-  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
-  --react-pdf-annotation-layer: 1 !important;
-  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
-  --input-focus-border-color: Highlight !important;
-  --input-focus-outline: 1px solid Canvas !important;
-  --input-unfocused-border-color: transparent !important;
-  --input-disabled-border-color: transparent !important;
-  --input-hover-border-color: black !important;
-  --link-outline: none !important;
   --color-bg: #faf9fc !important;
   --color-navbar-bg: #f9f9fb !important;
   --color-navbar-fg: #131920 !important;
@@ -511,6 +498,19 @@
   --qs-yellow-950: #381f00 !important;
   --qs-duration-reorder: .125s !important;
   --qs-ease-reorder: ease-in-out !important;
+  --z-subtask-modal: 10000 !important;
+  --z-above-subtask-modal: 10001 !important;
+  --react-pdf-text-layer: 1 !important;
+  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
+  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
+  --react-pdf-annotation-layer: 1 !important;
+  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
+  --input-focus-border-color: Highlight !important;
+  --input-focus-outline: 1px solid Canvas !important;
+  --input-unfocused-border-color: transparent !important;
+  --input-disabled-border-color: transparent !important;
+  --input-hover-border-color: black !important;
+  --link-outline: none !important;
 }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.5</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.6</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1123,7 +1123,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);doRefresh(null);}},2500);}}
+  if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
