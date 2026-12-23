@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.4</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.5</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -847,12 +847,14 @@ function avgDpmo(C,nd,w){const a=w.days.filter(d=>!future(d)&&obv(nd,d)).map(d=>
 let obAsked='';
 function askOB(nd,force){
   if(!S.cpt||nd==='ALL')return;
+  if(!force&&!window._obGo)return;   // v2.0.5: open FCLM tabs only after a manual Refresh / Reload inbound
   const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
   const rc=new Date(TODAY); rc.setDate(rc.getDate()-3); const recent=dKey(rc);   // the last 3 days can still change in FCLM
   const need=force?days:days.filter(k=>k>=recent||obv(nd,new Date(k+'T00:00:00'))==null);
   const sig=nd+need.join();
   if(!need.length||(!force&&obAsked===sig))return; obAsked=sig;
   const msg={type:'rd-fclm',node:nd,days:need,force:!!force};
+  window._obGo=false;
   window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
   S.obState='loading'; S.obErr='';
 }
@@ -1124,14 +1126,14 @@ window.addEventListener('message',ev=>{
   if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);doRefresh(null);}},2500);}}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
-  if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
+  if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
   if(m.type==='rd-data'&&m.data){
     const x=m.data;let ok=[];
     try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
     try{if(x.cpt){S.cpt=parseCPT(x.cpt);S.ts.cpt=x.ts.cpt;ok.push('CPT');}}catch(e){toast('CPT: '+e.message,6000);}
     try{if(x.fl){S.fl=parseFluid(x.fl);S.ts.fl=x.ts.fl;ok.push('Fluid');}}catch(e){toast('Fluid: '+e.message,6000);}
     try{if(x.rca&&x.rca.rows){x.rca.rows.forEach(r=>{if(/^seal switch/i.test(String(r.Remarks||'')))r.Remarks=String(r.Remarks).replace(/\s*\(\s*movement failed user nahi mila\s*\)\s*$/i,'');});S.rca=x.rca;S.ts.rca=x.rca.t||Date.now();ok.push('RCA');}}catch(e){toast('RCA: '+e.message,6000);}
-    S.src='Ripple live'; obAsked=''; save(); render();
+    S.src='Ripple live'; if(window._obWant&&!m.silent){window._obWant=false;window._obGo=true;obAsked='';} save(); render();
     $('refresh').textContent=rLbl();
     if(ok.length)setStatus('ok',`Done · ${S.nodes.cpt&&S.nodes.cpt!=='ALL'?S.nodes.cpt+' · ':''}${ok.join(', ')} updated`,'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));$('refresh').disabled=false;
     if(ok.length&&!m.silent)toast('Updated: '+ok.join(', '));
@@ -1148,7 +1150,8 @@ function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
 }
 $('refresh').onclick=()=>{
   if(S.tab==='rca'&&window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);return;}
-  doRefresh(TABREP[S.tab]||null);
+  const only=TABREP[S.tab]||null; if(!only||only==='cpt')window._obWant=true;   // FCLM only on manual Refresh
+  doRefresh(only);
 };
 
 // ================= Control panel (site / week) =================
