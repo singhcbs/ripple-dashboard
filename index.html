@@ -33,6 +33,19 @@
   --global-navbar-foreground-color: #5A5A5B !important;
   --chat-column-base: 720px !important;
   --chat-column-max: 720px !important;
+  --z-subtask-modal: 10000 !important;
+  --z-above-subtask-modal: 10001 !important;
+  --react-pdf-text-layer: 1 !important;
+  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
+  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
+  --react-pdf-annotation-layer: 1 !important;
+  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
+  --input-focus-border-color: Highlight !important;
+  --input-focus-outline: 1px solid Canvas !important;
+  --input-unfocused-border-color: transparent !important;
+  --input-disabled-border-color: transparent !important;
+  --input-hover-border-color: black !important;
+  --link-outline: none !important;
   --color-bg: #faf9fc !important;
   --color-navbar-bg: #f9f9fb !important;
   --color-navbar-fg: #131920 !important;
@@ -498,19 +511,6 @@
   --qs-yellow-950: #381f00 !important;
   --qs-duration-reorder: .125s !important;
   --qs-ease-reorder: ease-in-out !important;
-  --z-subtask-modal: 10000 !important;
-  --z-above-subtask-modal: 10001 !important;
-  --react-pdf-text-layer: 1 !important;
-  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
-  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
-  --react-pdf-annotation-layer: 1 !important;
-  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
-  --input-focus-border-color: Highlight !important;
-  --input-focus-outline: 1px solid Canvas !important;
-  --input-unfocused-border-color: transparent !important;
-  --input-disabled-border-color: transparent !important;
-  --input-hover-border-color: black !important;
-  --link-outline: none !important;
 }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v1.9.7</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -713,7 +713,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT (1/3)':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid (2/3)':/^dea/i.test(t)?'Refreshing · DEA (3/3)':'Refreshing…';
+const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
@@ -1081,6 +1081,7 @@ function render(){
   catch(e){console.error(e);$('view').innerHTML=`<div class="empty">Error: ${esc(e.message)}</div>`;}
   try{rcaWire();}catch(e){}
   try{renderPanel();}catch(e){console.error(e);}
+  {const b=$('refresh');if(b&&!b.disabled)b.textContent=rLbl();}
   const obR=$('obR'); if(obR)obR.onclick=()=>{const nd=S.nodes.cpt; if(S.ob)delete S.ob[nd]; save(); askOB(nd,true); toast('Reloading inbound volume for '+nd+'…',5000); render();};
 }
 
@@ -1120,10 +1121,10 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);$('refresh').click();}},2500);}}
-  if(m.type==='rd-status'){const t=String(m.text||'');if(/done/i.test(t)){$('refresh').textContent=RLBL;$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent=stLabel(t)+'…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
-  if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=RLBL;$('refresh').disabled=false;}
-  if(m.type==='rd-fclm-data'){S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
+  if(m.type==='rd-hello'){$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;if(!window._autoAsked&&window.parent===window){window._autoAsked=true;setTimeout(()=>{const last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));if(Date.now()-last>STALE_MIN*60000){toast('Refreshing data…',5000);doRefresh(null);}},2500);}}
+  if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent=stLabel(t)+'…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
+  if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
+  if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';obAsked='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
   if(m.type==='rd-data'&&m.data){
     const x=m.data;let ok=[];
     try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
@@ -1131,21 +1132,37 @@ window.addEventListener('message',ev=>{
     try{if(x.fl){S.fl=parseFluid(x.fl);S.ts.fl=x.ts.fl;ok.push('Fluid');}}catch(e){toast('Fluid: '+e.message,6000);}
     try{if(x.rca&&x.rca.rows){x.rca.rows.forEach(r=>{if(/^seal switch/i.test(String(r.Remarks||'')))r.Remarks=String(r.Remarks).replace(/\s*\(\s*movement failed user nahi mila\s*\)\s*$/i,'');});S.rca=x.rca;S.ts.rca=x.rca.t||Date.now();ok.push('RCA');}}catch(e){toast('RCA: '+e.message,6000);}
     S.src='Ripple live'; save(); render();
-    $('refresh').textContent=RLBL;
+    $('refresh').textContent=rLbl();
     if(ok.length)setStatus('ok',`Done · ${S.nodes.cpt&&S.nodes.cpt!=='ALL'?S.nodes.cpt+' · ':''}${ok.join(', ')} updated`,'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));$('refresh').disabled=false;
     if(ok.length&&!m.silent)toast('Updated: '+ok.join(', '));
   }
 });
-$('refresh').onclick=()=>{
+const TABREP={dea:'dea',cpt:'cpt',fl:'fl'}, REPNAME={dea:'DEA Miss',cpt:'Dock CPT',fl:'Fluid Compliance'};
+function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
-  setStatus('run','Connecting to Ripple','Please keep this page open.');
-  window.postMessage({type:'rd-refresh'},'*'); if(window.parent!==window)window.parent.postMessage({type:'rd-refresh'},'*');
+  window._lastMsg=Date.now();window._only=only||null;
+  setStatus('run',only?`Refreshing ${REPNAME[only]}`:'Refreshing all reports','Please keep this page open.');
+  const b=$('refresh');b.disabled=true;b.textContent=(only?`Refreshing ${REPNAME[only]}`:'Refreshing')+'…';
+  const msg={type:'rd-refresh',only:only||null};
+  window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
+}
+$('refresh').onclick=()=>{
+  if(S.tab==='rca'){if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);}else toast('DEA RCA runs on Ripple. Run it there, then upload the RCA file here.',7000);return;}
+  doRefresh(TABREP[S.tab]||null);
 };
-
 
 // ================= Control panel (site / week) =================
 S.selWeek=null;
-const RLBL='Refresh data from Ripple';
+const rLbl=()=>S.tab==='rca'?'Run DEA RCA on Ripple':`Refresh ${REPNAME[S.tab]||'all reports'}`;
+setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>6*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
+let _inbT=null;
+function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
+  let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
+  clearTimeout(_inbT);
+  if(on){n.textContent='Loading inbound volume from FCLM in the background. DPMO fills in as it arrives.';_inbT=setTimeout(()=>inbNote(false,''),180000);}
+  else n.textContent=err?'Inbound volume: '+errLabel(err):'';
+  const b=$('refresh'); if(b&&b.disabled&&/inbound/i.test(b.textContent)){b.disabled=false;b.textContent=rLbl();}
+}
 function setStatus(cls,main,sub){const b=$('stbox');if(!b)return;b.className='stbox '+(cls||'');b.innerHTML=esc(main)+(sub?`<small>${esc(sub)}</small>`:'');}
 function siteList(){const s=new Set();if(S.dea)S.dea.nodes.forEach(n=>s.add(n));if(S.cpt)S.cpt.nodes.forEach(n=>s.add(n));if(S.fl)S.fl.rows.forEach(r=>s.add(r.node));if(!s.size)Object.values(CFG.DEFAULT_NODE).forEach(n=>s.add(n));return [...s].sort();}
 const wkNo=d=>{const j=new Date(d.getFullYear(),0,1);const doy=Math.round((d-j)/864e5);return Math.floor((doy+j.getDay())/7)+1;};
@@ -1170,27 +1187,30 @@ function renderPanel(){
   const Wk=weeks();
   $('cInfo').innerHTML=S.selWeek?`<b>Showing:</b> ${esc(cur||'')} · ${esc(wkLbl(S.selWeek))} compared with the week before`:`<b>Showing:</b> ${esc(cur||'')} · Previous week vs current week`;
   weekSummary(cur,Wk);weekTable(cur,WL);
+  $('cInfo').innerHTML+=` · <b>${esc(S.tab==='rca'?'DEA RCA':REPNAME[S.tab]||'')}</b>`;
 }
 function weekSummary(site,Wk){
+  const D0=(S.tab==='dea'||S.tab==='rca')?D0:null, C0=S.tab==='cpt'?C0:null, F0=S.tab==='fl'?F0:null;   // current tab only
   const box=$('daysum');if(!box)return;const [P,C]=Wk,out=[];
   const card=(l,v,cls,d,pw)=>`<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div><div class="pw">${pw}</div></div>`;
   const tag=C.n==='Selected Week'?'selected week':'current week';
-  if(S.dea){const nd=S.dea.agg[site]?site:'ALL',c=bpsOf(deaWeek(S.dea,nd,C,'All')),p=bpsOf(deaWeek(S.dea,nd,P,'All'));
+  if(D0){const nd=D0.agg[site]?site:'ALL',c=bpsOf(deaWeek(D0,nd,C,'All')),p=bpsOf(deaWeek(D0,nd,P,'All'));
     out.push(card(`DEA miss · ${tag}`,`${fB(c)} <small>bps</small>`,c==null?'':c>CFG.DEA_RED_BPS?'bad':'good',delta(c,p,' bps'),`Previous week: <b>${fB(p)} bps</b> · Goal ≤ ${CFG.DEA_RED_BPS}`));}
-  if(S.cpt){const nd=S.cpt.c[site]?site:'ALL',c=cptW(S.cpt,nd,C,'Total'),p=cptW(S.cpt,nd,P,'Total'),cd=dpmo(c,obW(nd,C)),pd=dpmo(p,obW(nd,P));
+  if(C0){const nd=C0.c[site]?site:'ALL',c=cptW(C0,nd,C,'Total'),p=cptW(C0,nd,P,'Total'),cd=dpmo(c,obW(nd,C)),pd=dpmo(p,obW(nd,P));
     out.push(card(`Dock CPT misses · ${tag}`,fN(c),c>p?'bad':'good',deltaPct(c,p),`Previous week: <b>${fN(p)}</b>`));
     out.push(card(`Dock CPT DPMO · ${tag}`,fN(cd),cd==null?'':cd<=CFG.CPT_DPMO_GOAL?'good':'bad',cd!=null&&pd!=null?delta(cd,pd,'',0):'',`Previous week: <b>${fN(pd)}</b> · Goal ≤ ${CFG.CPT_DPMO_GOAL}`));}
-  if(S.fl){const R=S.fl.rows.find(r=>r.node===site)||flRow();if(R)[['f','Non fluid in fluid'],['n','Fluid in non fluid']].forEach(([k,l])=>{const c=flWeek(R,k,C),p=flWeek(R,k,P);
+  if(F0){const R=F0.rows.find(r=>r.node===site)||flRow();if(R)[['f','Non fluid in fluid'],['n','Fluid in non fluid']].forEach(([k,l])=>{const c=flWeek(R,k,C),p=flWeek(R,k,P);
     out.push(card(`${l} · ${tag}`,fP(c),c==null?'':c>CFG.FLUID_GOAL_PCT?'bad':'good',delta(c,p,'%',2),`Previous week: <b>${fP(p)}</b> · Goal ≤ ${CFG.FLUID_GOAL_PCT}% · ${esc(R.node)}`));});}
   box.innerHTML=out.length?`<div class="kpis">${out.join('')}</div>`:'';
 }
 function weekTable(site,WL){
-  const box=$('wktbl');if(!box)return;if(!WL.length||(!S.dea&&!S.cpt&&!S.fl)){box.innerHTML='';return;}
-  const dn=S.dea&&(S.dea.agg[site]?site:'ALL'),cn=S.cpt&&(S.cpt.c[site]?site:'ALL'),R=S.fl&&(S.fl.rows.find(r=>r.node===site)||flRow());
-  let t=`<div class="cap">Weekly performance · ${esc(site||'')}</div><div class="wrap"><table><tr><th style="text-align:left">Week</th>${S.dea?'<th>DEA bps</th>':''}${S.cpt?'<th>CPT misses</th><th>Inbound</th><th>DPMO</th>':''}${R?'<th>Non fluid in fluid</th><th>Fluid in non fluid</th>':''}</tr>`;
+  const D0=(S.tab==='dea'||S.tab==='rca')?D0:null, C0=S.tab==='cpt'?C0:null, F0=S.tab==='fl'?F0:null;   // current tab only
+  const box=$('wktbl');if(!box)return;if(!WL.length||(!D0&&!C0&&!F0)){box.innerHTML='';return;}
+  const dn=D0&&(D0.agg[site]?site:'ALL'),cn=C0&&(C0.c[site]?site:'ALL'),R=F0&&(F0.rows.find(r=>r.node===site)||flRow());
+  let t=`<div class="cap">Weekly performance · ${esc(site||'')}</div><div class="wrap"><table><tr><th style="text-align:left">Week</th>${D0?'<th>DEA bps</th>':''}${C0?'<th>CPT misses</th><th>Inbound</th><th>DPMO</th>':''}${R?'<th>Non fluid in fluid</th><th>Fluid in non fluid</th>':''}</tr>`;
   WL.forEach((k,i)=>{const w=mkW(k);t+=`<tr class="pick ${k===S.selWeek?'sel':''}" data-k="${k}" title="Show this week"><td class="lbl">${esc(wkLbl(k))}${i===0?' <span class="legend">(current)</span>':''}</td>`;
-    if(S.dea){const b=bpsOf(deaWeek(S.dea,dn,w,'All'));t+=`<td class="${bCls(b)}">${fB(b)}</td>`;}
-    if(S.cpt){const m=cptW(S.cpt,cn,w,'Total'),v=obW(cn,w),d=dpmo(m,v);t+=`<td>${fN(m)}</td><td>${fN(v)}</td><td class="${dCls(d)}">${fN(d)}</td>`;}
+    if(D0){const b=bpsOf(deaWeek(D0,dn,w,'All'));t+=`<td class="${bCls(b)}">${fB(b)}</td>`;}
+    if(C0){const m=cptW(C0,cn,w,'Total'),v=obW(cn,w),d=dpmo(m,v);t+=`<td>${fN(m)}</td><td>${fN(v)}</td><td class="${dCls(d)}">${fN(d)}</td>`;}
     if(R)['f','n'].forEach(x=>{const v=flWeek(R,x,w);t+=`<td class="${pCls(v)}">${fP(v)}</td>`;});
     t+='</tr>';});
   box.innerHTML=t+'</table></div><div class="legend" style="margin-top:6px">Click a week to view it. DPMO appears once inbound volume for that week has loaded.</div>';
