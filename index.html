@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.1</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.2</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -713,7 +713,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA RCA (this can take a few minutes)':'Refreshing…';
+const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA RCA (Mercury lookup runs in the background, this can take a few minutes)':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
