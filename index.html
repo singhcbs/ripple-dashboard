@@ -644,7 +644,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.1</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -713,7 +713,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':'Refreshing…';
+const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA RCA (this can take a few minutes)':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
@@ -1043,7 +1043,7 @@ function viewRCA(full){
      <tbody id="rca-rb"></tbody></table></div></div>`;
 }
 function rcaWire(){
-  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent===window){toast('DEA RCA runs on Ripple. Run it there, then upload the RCA file here.',8000);return;}window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);};
+  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);return;}doRefresh('rca');};
   const p=document.getElementById('rca-panel'); if(!p||!S.rca||!$('rca-pdd'))return;
   const rows=S.rca.rows, week=S.rca.week||'', cols=RCA_COLS, f=S.rcaPdd||'ALL';
   const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f);
@@ -1137,7 +1137,7 @@ window.addEventListener('message',ev=>{
     if(ok.length&&!m.silent)toast('Updated: '+ok.join(', '));
   }
 });
-const TABREP={dea:'dea',cpt:'cpt',fl:'fl'}, REPNAME={dea:'DEA Miss',cpt:'Dock CPT',fl:'Fluid Compliance'};
+const TABREP={dea:'dea',cpt:'cpt',fl:'fl',rca:'rca'}, REPNAME={dea:'DEA Miss',cpt:'Dock CPT',fl:'Fluid Compliance',rca:'DEA RCA'};
 function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
   window._lastMsg=Date.now();window._only=only||null;
@@ -1147,14 +1147,14 @@ function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
 }
 $('refresh').onclick=()=>{
-  if(S.tab==='rca'){if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);}else toast('DEA RCA runs on Ripple. Run it there, then upload the RCA file here.',7000);return;}
+  if(S.tab==='rca'&&window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);return;}
   doRefresh(TABREP[S.tab]||null);
 };
 
 // ================= Control panel (site / week) =================
 S.selWeek=null;
 const rLbl=()=>'Refresh data from Ripple';   // fixed label; refresh still applies to the open tab only
-setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>6*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
+setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>(window._only==='rca'?12:6)*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
