@@ -623,16 +623,14 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <div class="s" id="sub">DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance</div>
   </div>
   <div class="ctrl">
-        <label class="fld">DEA node<select id="nDEA"></select></label>
-    <label class="fld">Dock CPT node<select id="nCPT"></select></label>
-    <label class="fld">Fluid node<select id="nFL"></select></label>
+    <label class="fld">FC<select id="nFC"></select></label>
+    <label class="fld">SC<select id="nSC"></select></label>
     <button class="btn" id="upl">Upload</button>
     <button class="btn" id="xls">Export Excel</button>
   </div>
 </header>
 <nav id="tabs">
-  <button data-t="dea" class="on">DEA Miss</button>
-  <button data-t="rca">DEA RCA</button>
+  <button data-t="dea" class="on">DEA Miss Analysis</button>
   <button data-t="cpt">Dock CPT</button>
   <button data-t="fl">Fluid Compliance</button>
 </nav>
@@ -640,11 +638,11 @@ td.wkc{background:#f8f9fb;font-weight:700}
   <div class="drop hide" id="drop">
     <b>Drop Ripple raw files here</b> (or click to choose)<br>
     <span style="font-size:12px">DEA raw (.xlsx, "raw" sheet) · Dock CPT raw (.csv/.xlsx, one or more days) · Fluid report (.xlsx) — file type is detected automatically</span>
-    <div class="files"><span id="fDEA">DEA</span><span id="fCPT">Dock CPT</span><span id="fFL">Fluid</span><span id="fRCA">DEA RCA</span></div>
+    <div class="files"><span id="fDEA">DEA</span><span id="fCPT">Dock CPT</span><span id="fFL">Fluid</span><span id="fRCA">DEA Deep Dive</span></div>
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.6</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.8</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -666,7 +664,9 @@ const CFG = {
   CPT_DAY_END: '21:45',      // otherwise Night
   FLUID_GOAL_PCT: 0.95,      // above this % = red
   CPT_DPMO_GOAL: 99,         // above this DPMO = red
-  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },   // default node per report
+  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },
+  RIPPLE_URL: 'https://ripple.in-analytics.fc.amazon.dev',
+  FCLM_URL: 'https://fclm-portal.amazon.com',   // default node per report
   REASONS: ['missort','vpm','virtual_departure','rolled_freight','fc_scan_late','late_departure','reslam'],
   FLUID_RE: /^(infc\s+)?non\s*fluid[\s_]*in[\s_]*fluid$/i,
   NON_FLUID_RE: /^(infc\s+)?fluid[\s_]*in[\s_]*non\s*fluid$/i,
@@ -713,7 +713,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA RCA (Mercury lookup runs in the background, this can take a few minutes)':'Refreshing…';
+const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (runs in a small Ripple window that closes by itself, this can take a few minutes)':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
@@ -831,7 +831,7 @@ function viewDEA(full){
   const R=deaWeek(D,nd,W[1],'All').r, Rp=deaWeek(D,nd,W[0],'All').r, mx=Math.max(1,...R,...Rp);
   h+=`<div class="sec">Miss Reasons — ${esc(nd)} (units) <span class="legend"><i style="background:#9aa7b4"></i>Prev <i style="background:#146eb4"></i>Current</span></div><div class="card">`;
   CFG.REASONS.forEach((r,k)=>{h+=`<div class="bar"><div class="n" style="width:130px">${r}</div><div class="t"><i class="" style="width:${Rp[k]/mx*100}%;background:#9aa7b4;height:50%"></i><i style="width:${R[k]/mx*100}%;height:50%"></i></div><div class="v">${Rp[k]} → <b>${R[k]}</b></div></div>`;});
-  return h+'</div>';
+  return h+'</div>'+`<div class="sec" style="margin-top:24px;font-size:16px">DEA Deep Dive</div>`+viewRCA(true);   // v2.0.7: DEA RCA merged here
 }
 // ---- CPT ----
 function cptVal(C,nd,d,sh){const x=((C.c[nd]||{})[dKey(d)]);if(!x)return 0;return sh==='Total'?x.Day+x.Night:x[sh];}
@@ -882,10 +882,10 @@ function viewCPT(full){
   days.forEach(d=>{const a=cptVal(C,nd,d,'Day'),b=cptVal(C,nd,d,'Night');h+=`<div class="c">${future(d)?'':a+b}<div class="b stack" style="height:${(a+b)/mx*100}%"><div style="flex:${b};background:#232f3e;border-radius:4px 4px 0 0"></div><div style="flex:${a};background:#146eb4"></div></div></div>`;});
   h+=`</div><div class="lab">${days.map(d=>`<div>${pad(d.getDate())}<br>${DOW[d.getDay()][0]}</div>`).join('')}</div></div>`;
   // node-wise
-  h+=`<div class="sec">Node-wise — Weekly Misses</div><div class="wrap"><table><tr><th style="text-align:left;left:0;z-index:3">Node</th><th class="wk0">Prev Day</th><th class="wk0">Prev Night</th><th class="wk0">Prev Total</th><th class="wk1">Cur Day</th><th class="wk1">Cur Night</th><th class="wk1">Cur Total</th><th>Δ %</th></tr>`;
-  ['ALL',...C.nodes].sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:cptW(C,b,W[1],'Total')-cptW(C,a,W[1],'Total')).forEach(n=>{
+  h+=`<div class="sec">Node-wise — Weekly Misses · ${nd==='ALL'?'All Nodes':esc(nd)}</div><div class="wrap"><table><tr><th style="text-align:left;left:0;z-index:3">Node</th><th class="wk0">Prev Week</th><th class="wk1">Cur Week</th><th>Total</th></tr>`;
+  (nd==='ALL'?['ALL',...C.nodes]:[nd]).sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:cptW(C,b,W[1],'Total')-cptW(C,a,W[1],'Total')).forEach(n=>{   // v2.0.7: only the site chosen in the Site / SC dropdown
     const c=cptW(C,n,W[1],'Total'),p=cptW(C,n,W[0],'Total');
-    h+=`<tr class="${n==='ALL'?'tot':''}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td><td>${cptW(C,n,W[0],'Day')}</td><td>${cptW(C,n,W[0],'Night')}</td><td class="wkc">${p}</td><td>${cptW(C,n,W[1],'Day')}</td><td>${cptW(C,n,W[1],'Night')}</td><td class="wkc">${c}</td><td>${p?`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(Math.round((c-p)/p*100))}%</span>`:'–'}</td></tr>`;});
+    h+=`<tr class="${n==='ALL'?'tot':''}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td><td>${p}</td><td>${c}</td><td class="wkc">${p+c}</td></tr>`;});
   h+='</table></div>';
   h+=trackTable(C,nd,W);
   return h;
@@ -958,7 +958,7 @@ function emptyMsg(n){return `<div class="empty">No ${n} data yet. Click <b>Refre
 function viewOV(){
   if(!S.dea&&!S.cpt&&!S.fl&&!S.rca)return `<div class="empty" style="padding:60px"><div style="font-size:40px"></div><h2 style="color:#232f3e">Ripple Compliance Dashboard</h2>
    <p>Click <b>Refresh</b> to load the latest reports from Ripple, or <b>Upload</b> raw files.</p></div>`;
-  let h='<div class="sec">DEA Miss</div>'+viewDEA(false)+'<div class="sec">DEA RCA — Pivot</div>'+viewRCA(false)+'<div class="sec">Dock CPT Misses</div>'+viewCPT(false)+'<div class="sec">Fluid / Non-Fluid Compliance</div>'+viewFL(false);
+  let h='<div class="sec">DEA Miss Analysis</div>'+viewDEA(false)+'<div class="sec">DEA Deep Dive — Pivot</div>'+viewRCA(false)+'<div class="sec">Dock CPT Misses</div>'+viewCPT(false)+'<div class="sec">Fluid / Non-Fluid Compliance</div>'+viewFL(false);
   // Top offenders
   h+='<div class="sec">Top nodes this week (highest misses)</div><div class="grid3">';
   if(S.dea){const D=S.dea,W=weeks(D.maxD);const L=D.nodes.map(n=>({n,v:bpsOf(deaWeek(D,n,W[1],'All'))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
@@ -1019,62 +1019,72 @@ function rcaMatrix(rs,ds){
   });
   return h+row('Grand Total',()=>true,'gt',10)+'</table>';
 }
+const rcaWkOf=d=>{const x=new Date(String(d||'').slice(0,10)+'T00:00:00');if(isNaN(x))return '';x.setDate(x.getDate()-x.getDay());return dKey(x);};
+function rcaSel(){   // v2.0.7: Week + Date filters for DEA Deep Dive
+  const rows=(S.rca&&S.rca.rows)||[], all=rcaDates(rows);
+  const wks=[...new Set(all.map(rcaWkOf).filter(Boolean))].sort().reverse();
+  let wk=S.rcaWk||'ALL'; if(wk!=='ALL'&&!wks.includes(wk))wk='ALL';
+  const dates=wk==='ALL'?all:all.filter(d=>rcaWkOf(d)===wk);
+  let f=S.rcaPdd||'ALL'; if(f!=='ALL'&&!dates.includes(f))f='ALL';
+  const rs=rows.filter(r=>(wk==='ALL'||rcaWkOf(r.pdd)===wk)&&(f==='ALL'||String(r.pdd||'').slice(0,10)===f));
+  return {rows,wk,wks,dates,f,rs,ds:f==='ALL'?dates:[f]};
+}
 function viewRCA(full){
-  const R=S.rca; if(!R||!R.rows||!R.rows.length)return emptyMsg('DEA RCA')+(full?'<div style="text-align:center;margin-top:10px"><button class="btn o" id="rcaRun">Run DEA RCA</button></div>':'');
-  const rows=R.rows, week=R.week||'', dates=rcaDates(rows), f=S.rcaPdd||'ALL';
-  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f), T=rs.length||1, ds=f==='ALL'?dates:[f];
+  const R=S.rca; if(!R||!R.rows||!R.rows.length)return emptyMsg('DEA Deep Dive')+(full?'<div style="text-align:center;margin-top:10px"><button class="btn o" id="rcaRun">Run DEA Deep Dive</button></div>':'');
+  const week=R.week||'', {wk,wks,dates,f,rs,ds}=rcaSel(), T=rs.length||1, wkT=wk!=='ALL'?wkLbl(wk):'Week '+week;
   if(!full)return `<div id="rca-panel" style="background:none">${RCA_CSS}<div style="overflow:auto">${rcaMatrix(rs,ds)}</div></div>`;
   const sum=(k,t)=>{const l=rcaCnt(rs,k);
     return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
   const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
   return `<div id="rca-panel" style="background:#fff;border:1px solid #e2e5e9;border-radius:8px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
-   <div class="hd"><b style="font-size:17px">Post Slam DEA Miss — RCA <span style="font-weight:400;font-size:12px;color:#545b64">Week ${esc(week)}</span></b>
-    <span style="display:flex;gap:8px;align-items:center">pdd <select id="rca-pdd"><option value="ALL">(All)</option>${dates.map(opt).join('')}</select>
+   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span></b>
+    <span style="display:flex;gap:8px;align-items:center">Week <select id="rca-wk"><option value="ALL">(All weeks)</option>${wks.map(k=>`<option value="${k}" ${k===wk?'selected':''}>${esc(wkLbl(k))}</option>`).join('')}</select>
+    Date <select id="rca-pdd"><option value="ALL">(All dates)</option>${dates.map(opt).join('')}</select>
     <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export base file</button>
     <button id="rca-dls" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export summary</button>
-    <button id="rcaRun" style="background:#fff;border:1px solid #c6ccd3;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Run RCA</button></span></div>
+    <button id="rcaRun" style="background:#fff;border:1px solid #c6ccd3;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Run Deep Dive</button></span></div>
    <div class="sec">Pivot</div><div style="padding:0 16px;overflow:auto">${rcaMatrix(rs,ds)}</div>
-   <div class="sec">Summary — Week ${esc(week)} · Total miss ${rs.length}</div>
+   <div class="sec">Summary — ${esc(wkT)} · Total miss ${rs.length}</div>
    <div class="grid">${sum('Remarks','Remarks')}${sum('FC Controllable/FC Non-Controllable','Controllable')}${sum('Fluid/Non-Fluid','Fluid')}${sum('bucket','Bucket')}${sum('Missshort Lane','Missshort Lane')}${sum('ob_lane','Lane (ob_lane)')}</div>
    <div class="sec" style="display:flex;align-items:center;gap:10px">RCA — <span id="rca-rn">${rs.length}</span> rows
      <span style="font-size:12px;font-weight:600;margin-left:12px">PDD</span>
-     <select id="rca-pdd2" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600"><option value="ALL">(All)</option>${dates.map(d=>`<option>${d}</option>`).join('')}</select></div>
+     <select id="rca-pdd2" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600"><option value="ALL">(All)</option>${ds.map(d=>`<option>${d}</option>`).join('')}</select></div>
    <div style="margin:0 16px;overflow:auto;max-height:55vh;border-radius:10px;border:1px solid #e2e5e9"><table class="raw">
      <tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>
      <tr class="flt">${cols.map((c,i)=>`<th style="top:31px;background:#fafbfc;padding:3px 4px"><select data-i="${i}" style="width:100%;min-width:80px;font-size:11px;padding:2px;border-radius:4px;border:0"><option value="__ALL">(All)</option>${[...new Set(rs.map(r=>String(r[c]??'')))].sort().map(v=>`<option value="${esc(v)}">${esc(v||'(blank)')}</option>`).join('')}</select></th>`).join('')}</tr>
      <tbody id="rca-rb"></tbody></table></div></div>`;
 }
 function rcaWire(){
-  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);return;}doRefresh('rca');};
+  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA Deep Dive is running on Ripple. Results will appear here when it finishes.',6000);return;}doRefresh('rca');};
   const p=document.getElementById('rca-panel'); if(!p||!S.rca||!$('rca-pdd'))return;
-  const rows=S.rca.rows, week=S.rca.week||'', cols=RCA_COLS, f=S.rcaPdd||'ALL';
-  const rs=f==='ALL'?rows:rows.filter(r=>String(r.pdd||'').slice(0,10)===f);
+  const week=S.rca.week||'', cols=RCA_COLS, {rows,f,rs,ds}=rcaSel();
   $('rca-pdd').onchange=e=>{S.rcaPdd=e.target.value;render();};
+  if($('rca-wk'))$('rca-wk').onchange=e=>{S.rcaWk=e.target.value;S.rcaPdd='ALL';render();};
   const rb=$('rca-rb'), s2=$('rca-pdd2'), fsel=[...p.querySelectorAll('tr.flt select')];
   const drawRows=()=>{const v=s2.value;const act=fsel.filter(x=>x.value!=='__ALL').map(x=>[cols[+x.dataset.i],x.value]);
     const rr=rs.filter(r=>(v==='ALL'||String(r.pdd||'').slice(0,10)===v)&&act.every(([c,val])=>String(r[c]??'')===val));
     fsel.forEach(x=>x.style.background=x.value!=='__ALL'?'#ffd480':'#fff');
     $('rca-rn').textContent=rr.length; rb.innerHTML=rr.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')}</tr>`).join('');};
   s2.onchange=drawRows; fsel.forEach(x=>x.onchange=drawRows); drawRows();
-  $('rca-dlb').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rs,{header:cols}),'RCA');XLSX.writeFile(wb,`DEA_RCA_Base_${week}.xlsx`);};
+  $('rca-dlb').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rs,{header:cols}),'RCA');XLSX.writeFile(wb,`DEA_Deep_Dive_Base_${week}.xlsx`);};
   $('rca-dls').onclick=()=>{
-    const days=f==='ALL'?rcaDates(rows):[f], C='FC Controllable/FC Non-Controllable', T=rs.length||1;
+    const days=ds, C='FC Controllable/FC Non-Controllable', T=rs.length||1;
     const line=(lbl,x)=>[lbl,...days.map(d=>x.filter(r=>String(r.pdd||'').slice(0,10)===d).length||''),x.length,+(x.length/T*100).toFixed(1)];
-    const PV=[[`DEA RCA — Week ${week}`],[],['Controllable / Remarks',...days,'Total','%']];
+    const PV=[[`DEA Deep Dive — Week ${week}`],[],['Controllable / Remarks',...days,'Total','%']];
     ['FC Controllable','FC Non-Controllable'].forEach(g=>{const gr=rs.filter(r=>r[C]===g);if(!gr.length)return;PV.push(line(g,gr));rcaCnt(gr,'Remarks').forEach(([rm])=>PV.push(line('    '+rm,gr.filter(r=>String(r.Remarks)===rm))));});
     PV.push(line('Grand Total',rs));
-    const SM=[[`DEA RCA Summary — Week ${week}`],['Total miss',rs.length],[]];
+    const SM=[[`DEA Deep Dive Summary — Week ${week}`],['Total miss',rs.length],[]];
     [['Remarks','Remarks'],['Controllable',C],['Fluid','Fluid/Non-Fluid'],['Bucket','bucket'],['Missshort Lane','Missshort Lane'],['Lane (ob_lane)','ob_lane']].forEach(([t,k])=>{SM.push([t,'Count','%']);rcaCnt(rs,k).forEach(([v,n])=>SM.push([v,n,+(n/T*100).toFixed(1)]));SM.push(['Total',rs.length,100],[]);});
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(PV),'Pivot');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(SM),'Summary');XLSX.writeFile(wb,`DEA_RCA_Summary_${week}.xlsx`);};
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(PV),'Pivot');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(SM),'Summary');XLSX.writeFile(wb,`DEA_Deep_Dive_Summary_${week}.xlsx`);};
 }
 
 function render(){
   const fill=(id,key,list,allLbl)=>{const el=$(id);if(!el)return;const cur=S.nodes[key];
     el.innerHTML=(allLbl?`<option value="ALL">${allLbl}</option>`:'')+list.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
     if(list.includes(cur))el.value=cur;else if(allLbl)el.value='ALL';};
-  fill('nDEA','dea',S.dea?S.dea.nodes:[CFG.DEFAULT_NODE.dea],'All Nodes');
-  fill('nCPT','cpt',S.cpt?S.cpt.nodes:[CFG.DEFAULT_NODE.cpt],'All Nodes');
-  fill('nFL','fl',S.fl?S.fl.rows.map(r=>r.node):[CFG.DEFAULT_NODE.fl],'');
+  const fcL=[...new Set([...(S.dea?S.dea.nodes:[]),...(S.fl?S.fl.rows.map(r=>r.node):[])])].filter(n=>n&&n!=='ALL'&&!String(n).startsWith('▣')).sort();
+  fill('nFC','dea',fcL.length?fcL:[CFG.DEFAULT_NODE.dea],'All Nodes');   // FC = DEA + Fluid
+  fill('nSC','cpt',S.cpt?S.cpt.nodes:[CFG.DEFAULT_NODE.cpt],'All Nodes');   // SC = Dock CPT
   const ts=Object.entries(S.ts).map(([k,v])=>`${k.toUpperCase()}: ${new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`).join(' · ');
   const _last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));const _age=_last?Math.round((Date.now()-_last)/60000):null;
   $('sub').textContent=(_age!=null?(_age<1?'Updated just now':_age<60?_age+' min ago':Math.round(_age/60)+' hr ago')+(_age>STALE_MIN?' (stale) · ':' · '):'')+(ts?'Updated — '+ts:'DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance')+(S.src?` (${S.src})`:'');
@@ -1139,17 +1149,24 @@ window.addEventListener('message',ev=>{
     if(ok.length&&!m.silent)toast('Updated: '+ok.join(', '));
   }
 });
-const TABREP={dea:'dea',cpt:'cpt',fl:'fl',rca:'rca'}, REPNAME={dea:'DEA Miss',cpt:'Dock CPT',fl:'Fluid Compliance',rca:'DEA RCA'};
+const TABREP={dea:'dea',cpt:'cpt',fl:'fl',rca:'rca'}, REPNAME={dea:'DEA Miss Analysis',cpt:'Dock CPT',fl:'Fluid Compliance',rca:'DEA Deep Dive'};
 function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
   window._lastMsg=Date.now();window._only=only||null;
   setStatus('run',only?`Refreshing ${REPNAME[only]}`:'Refreshing all reports','Please keep this page open.');
   const b=$('refresh');b.disabled=true;b.textContent='Refreshing…';
-  const msg={type:'rd-refresh',only:only||null};
+  window._mwAsked=false;
+  let pop=null;
+  if(only==='rca'&&window.parent===window){   // v2.0.7: Deep Dive (Mercury) runs in a small window that closes by itself
+    const w=480,hh=360;
+    try{pop=window.open(CFG.RIPPLE_URL+'/dea#rd-collect','rd-rca',`popup=yes,width=${w},height=${hh},left=${Math.max(0,screen.availWidth-w-30)},top=${Math.max(0,screen.availHeight-hh-70)}`);}catch(e){pop=null;}
+    if(!pop)toast('Popup blocked - allow popups for this page. Running Deep Dive in the background instead.',7000);
+  }
+  const msg={type:'rd-refresh',only:only||null,popup:!!pop};
   window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
 }
 $('refresh').onclick=()=>{
-  if(S.tab==='rca'&&window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA RCA is running on Ripple. Results will appear here when it finishes.',6000);return;}
+  if(S.tab==='rca'&&window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA Deep Dive is running on Ripple. Results will appear here when it finishes.',6000);return;}
   const only=TABREP[S.tab]||null; if(!only||only==='cpt')window._obWant=true;   // FCLM only on manual Refresh
   doRefresh(only);
 };
@@ -1158,6 +1175,39 @@ $('refresh').onclick=()=>{
 S.selWeek=null;
 const rLbl=()=>'Refresh data from Ripple';   // fixed label; refresh still applies to the open tab only
 setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>(window._only==='rca'?12:6)*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
+
+// ================= Midway sign-in popup (v2.0.7) =================
+const MW_URL={ripple:CFG.RIPPLE_URL+'/?rdmw=1',fclm:CFG.FCLM_URL+'/?rdk=midway'};
+let _mwPop=null,_mwIv=null,_mwKind='';
+function hideMidway(){const b=$('mwBox');if(b)b.remove();clearInterval(_mwIv);}
+function midwayDone(){
+  const k=_mwKind;clearInterval(_mwIv);try{_mwPop&&!_mwPop.closed&&_mwPop.close();}catch(e){}_mwPop=null;hideMidway();
+  toast('Midway connected. Retrying…',4000);
+  if(k==='fclm'){const nd=S.nodes.cpt;if(nd&&nd!=='ALL'){obAsked='';askOB(nd,true);}}else doRefresh(window._only||null);
+}
+function showMidway(kind,msg){
+  _mwKind=kind==='fclm'?'fclm':'ripple'; if($('mwBox'))return;
+  const nm=_mwKind==='fclm'?'FCLM':'Ripple', d=document.createElement('div'); d.id='mwBox';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center';
+  d.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:430px;width:92%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+    <div style="font-size:18px;font-weight:800;color:#232f3e;margin-bottom:6px">Midway sign-in required</div>
+    <div style="font-size:13.5px;color:#444;line-height:1.55">${esc(msg||nm+' needs a Midway sign-in.')}<br>Click <b>Connect Midway</b>, sign in in the small window, and it closes by itself. The refresh then runs again.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn" id="mwX">Later</button><button class="btn o" id="mwGo">Connect Midway</button></div></div>`;
+  document.body.appendChild(d);
+  $('mwX').onclick=hideMidway;
+  $('mwGo').onclick=()=>{const w=520,hh=680;
+    _mwPop=window.open(MW_URL[_mwKind],'rd-midway',`popup=yes,width=${w},height=${hh},left=${Math.max(0,(screen.availWidth-w)/2)},top=${Math.max(0,(screen.availHeight-hh)/2)}`);
+    if(!_mwPop){toast('Popup blocked. Allow popups for this page and try again.',7000);return;}
+    $('mwGo').textContent='Waiting for sign-in…';$('mwGo').disabled=true;
+    clearInterval(_mwIv);_mwIv=setInterval(()=>{if(_mwPop&&_mwPop.closed)midwayDone();},1000);};
+}
+const isLogin=t=>/login|midway|sign-?in/i.test(String(t||''));
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
+  if(m.type==='rd-midway-ok'&&$('mwBox'))midwayDone();
+  if(m.type==='rd-error'&&isLogin(m.text))showMidway(/fclm/i.test(m.text)?'fclm':'ripple');
+  if(m.type==='rd-fclm-data'&&m.err&&isLogin(m.err))showMidway('fclm');
+});
+setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&!window._mwAsked&&Date.now()-window._lastMsg>75000){window._mwAsked=true;showMidway('ripple','Ripple has not responded for over a minute. Your Midway session may have expired.');}},15000);
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
@@ -1193,7 +1243,7 @@ function renderPanel(){
   const Wk=weeks();
   $('cInfo').innerHTML=S.selWeek?`<b>Showing:</b> ${esc(cur||'')} · ${esc(wkLbl(S.selWeek))} compared with the week before`:`<b>Showing:</b> ${esc(cur||'')} · Previous week vs current week`;
   weekSummary(cur,Wk);weekTable(cur,WL);
-  $('cInfo').innerHTML+=` · <b>${esc(S.tab==='rca'?'DEA RCA':REPNAME[S.tab]||'')}</b>`;
+  $('cInfo').innerHTML+=` · <b>${esc(REPNAME[S.tab]||'')}</b>`;
 }
 function weekSummary(site,Wk){
   const D0=(S.tab==='dea'||S.tab==='rca')?D0:null, C0=S.tab==='cpt'?C0:null, F0=S.tab==='fl'?F0:null;   // current tab only
@@ -1223,7 +1273,7 @@ function weekTable(site,WL){
   box.querySelectorAll('tr.pick').forEach(r=>r.onclick=()=>selWeek(r.dataset.k===S.selWeek?null:r.dataset.k));
 }
 function selWeek(k){S.selWeek=k||null;TT.day='';TT.lim=200;obAsked='';render();}
-$('cSite').onchange=e=>{S.nodes[tabKey()]=e.target.value;LS.set('rd-nodes',JSON.stringify(S.nodes));render();};   // changes only the open tab's node
+$('cSite').onchange=e=>setNode(tabKey(),e.target.value);   // changes only the open tab's node
 $('cWeek').onchange=e=>selWeek(e.target.value);
 $('cWkClr').onclick=()=>selWeek(null);
 
@@ -1241,7 +1291,9 @@ $('xls').onclick=()=>{
 
 // ================= UI wiring =================
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));render();};
-[['nDEA','dea'],['nCPT','cpt'],['nFL','fl']].forEach(([id,k])=>$(id).onchange=e=>{S.nodes[k]=e.target.value;LS.set('rd-nodes',JSON.stringify(S.nodes));render();});
+function setNode(k,v){if(k==='dea'||k==='fl'){S.nodes.dea=v;if(v!=='ALL')S.nodes.fl=v;}else S.nodes[k]=v;LS.set('rd-nodes',JSON.stringify(S.nodes));render();}   // FC node drives DEA + Fluid
+$('nFC').onchange=e=>setNode('dea',e.target.value);
+$('nSC').onchange=e=>setNode('cpt',e.target.value);
 $('upl').onclick=()=>$('drop').classList.toggle('hide');
 const dz=$('drop');
 dz.onclick=()=>$('fileIn').click();
@@ -1251,6 +1303,8 @@ $('fileIn').onchange=e=>handleFiles([...e.target.files]);
 document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot');if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
 
 load();
+if(S.nodes.dea&&S.nodes.dea!=='ALL')S.nodes.fl=S.nodes.dea;   // one FC node for DEA + Fluid
+if(S.tab==='rca')S.tab='dea';
 if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
 Object.values(S.ob||{}).forEach(o=>Object.keys(o).forEach(k=>{if(okN(o[k])==null)delete o[k];}));   // drop NaN / empty values so they are fetched again   // clear old inbound cache
 render();
