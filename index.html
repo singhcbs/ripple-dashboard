@@ -642,7 +642,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.0.9</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.1.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1222,7 +1222,6 @@ window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object
   if(m.type==='rd-error'&&isLogin(m.text))showMidway(/fclm/i.test(m.text)?'fclm':'ripple');
   if(m.type==='rd-fclm-data'&&m.err&&isLogin(m.err))showMidway('fclm');
 });
-setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&!window._mwAsked&&Date.now()-window._lastMsg>75000){window._mwAsked=true;showMidway('ripple','Ripple has not responded for over a minute. Your Midway session may have expired.');}},15000);
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
