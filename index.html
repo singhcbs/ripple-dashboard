@@ -642,7 +642,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.1.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v2.1.2</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -950,8 +950,9 @@ function viewFL(full){
   h+=`<div class="sec">Daily — ${esc(R.node)} <span class="legend">Red = above ${CFG.FLUID_GOAL_PCT}%</span></div><div class="wrap"><table>${head(W,'Type (%)')}`;
   TY.forEach(([k,l])=>{h+=`<tr><td class="lbl">${l}</td>`;W.forEach(w=>{w.days.forEach(d=>{const v=R[k][dKey(d)];h+=future(d)?'<td class="f">·</td>':`<td class="${pCls(v)}">${fP(v)}</td>`;});const v=flWeek(R,k,w);h+=`<td class="wkc ${pCls(v)}">${fP(v)}</td>`;});h+='</tr>';});
   h+='</table></div>';
-  h+=`<div class="sec">Node-wise — Weekly Compliance</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th><th colspan="2" class="wk0">Previous Week</th><th colspan="2" class="wk1">Current Week</th></tr><tr class="h2"><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th></tr>`;
-  F.rows.forEach(r=>{h+=`<tr class="${r.node==='INFC'?'tot':''}"><td class="lbl">${esc(r.node)}</td>`;W.forEach(w=>['f','n'].forEach(k=>{const v=flWeek(r,k,w);h+=`<td class="${pCls(v)}">${fP(v)}</td>`;}));h+='</tr>';});
+  const fnf=S.flNwF&&F.rows.some(r=>r.node===S.flNwF)?S.flNwF:'ALL';   // v2.1.2: own Node filter for this table
+  h+=`<div class="sec" style="display:flex;align-items:center;gap:10px">Node-wise — Weekly Compliance <select id="flNwF" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600;font-size:13px"><option value="ALL">All Nodes</option>${[...new Set(F.rows.map(r=>r.node))].sort().map(n=>`<option ${n===fnf?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th><th colspan="2" class="wk0">Previous Week</th><th colspan="2" class="wk1">Current Week</th></tr><tr class="h2"><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th></tr>`;
+  F.rows.filter(r=>fnf==='ALL'||r.node===fnf).forEach(r=>{h+=`<tr class="${r.node==='INFC'?'tot':''}"><td class="lbl">${esc(r.node)}</td>`;W.forEach(w=>['f','n'].forEach(k=>{const v=flWeek(r,k,w);h+=`<td class="${pCls(v)}">${fP(v)}</td>`;}));h+='</tr>';});
   return h+'</table></div>';
 }
 function emptyMsg(n){return `<div class="empty">No ${n} data yet. Click <b>Refresh</b> or <b>Upload</b> a file.</div>`;}
@@ -1108,6 +1109,7 @@ function render(){
   try{rcaWire();}catch(e){}
   try{renderPanel();}catch(e){console.error(e);}
   {const b=$('refresh');if(b&&!b.disabled)b.textContent=rLbl();}
+  const flf=$('flNwF'); if(flf)flf.onchange=e=>{S.flNwF=e.target.value;LS.set('rd-fl-nwf',S.flNwF);render();};
   const nwf=$('cptNwF'); if(nwf)nwf.onchange=e=>{S.cptNwF=e.target.value;LS.set('rd-cpt-nwf',S.cptNwF);render();};
   const obR=$('obR'); if(obR)obR.onclick=()=>{const nd=S.nodes.cpt; if(S.ob)delete S.ob[nd]; save(); askOB(nd,true); toast('Reloading inbound volume for '+nd+'…',5000); render();};
 }
@@ -1318,6 +1320,7 @@ document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot
 
 load();
 S.cptNwF=LS.get('rd-cpt-nwf')||'ALL';
+S.flNwF=LS.get('rd-fl-nwf')||'ALL';
 if(S.nodes.dea&&S.nodes.dea!=='ALL')S.nodes.fl=S.nodes.dea;   // one FC node for DEA + Fluid
 if(S.tab==='rca')S.tab='dea';
 if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
