@@ -625,6 +625,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
   <div class="ctrl">
     <label class="fld">FC<select id="nFC"></select></label>
     <label class="fld">SC<select id="nSC"></select></label>
+    <button class="btn o" id="mySite" title="Set your FC / SC site and check what is not working">⚙ My Site &amp; Troubleshoot</button>
     <button class="btn" id="upl">Upload</button>
     <button class="btn" id="xls">Export Excel</button>
   </div>
@@ -642,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v3.0.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v3.1.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -664,7 +665,7 @@ const CFG = {
   CPT_DAY_END: '21:45',      // otherwise Night
   FLUID_GOAL_PCT: 0.95,      // above this % = red
   CPT_DPMO_GOAL: 99,         // above this DPMO = red
-  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },
+  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },   // replaced by the user's own site (⚙ My Site)
   RCA_KEEP_WEEKS: 16,        // DEA Deep Dive: keep this many weeks of history
   RIPPLE_URL: 'https://ripple.in-analytics.fc.amazon.dev',
   FCLM_URL: 'https://fclm-portal.amazon.com',   // default node per report
@@ -821,8 +822,9 @@ function viewDEA(full){
   T.forEach(t=>{h+=`<tr class="${t==='All'?'tot':''}"><td class="lbl">${lb(t)}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)||(D.till&&dKey(d)>D.till)){h+='<td class="f">·</td>';return;}const x=t==='All'?deaCell(D,nd,d,'All'):deaCell(D,nd,d,t),b=bpsOf(x);h+=`<td class="${bCls(b)}" title="${x?x.m+' miss / '+x.t+' units':''}">${fB(b)}</td>`;});const b=bpsOf(deaWeek(D,nd,w,t));h+=`<td class="wkc ${bCls(b)}">${fB(b)}</td>`;});h+='</tr>';});
   h+='</table></div>';
   // Node-wise
-  h+=`<div class="sec">Node-wise — Week bps (Previous vs Current)</div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th>${W.map((w,i)=>`<th colspan="${T.length}" class="wk${i}">${w.n}</th>`).join('')}<th rowspan="2">Δ Total</th><th rowspan="2">Miss units (Cur)</th></tr><tr class="h2">${W.map(()=>T.map(t=>`<th>${t==='All'?'Total':t}</th>`).join('')).join('')}</tr>`;
-  ['ALL',...D.order].forEach(n=>{const z=n.startsWith('▣'),cls=n==='ALL'?'tot':z?'zone':'';
+  const dnf=S.deaNwF==='ALL'?'ALL':(S.deaNwF&&D.agg[S.deaNwF]?S.deaNwF:(nd!=='ALL'?nd:'ALL'));   // v3.0.1: default = your site, (All Nodes) = everyone
+  h+=`<div class="sec" style="display:flex;align-items:center;gap:10px">Node-wise — Week bps (Previous vs Current) <select id="deaNwF" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600;font-size:13px"><option value="ALL" ${dnf==='ALL'?'selected':''}>All Nodes</option>${D.nodes.filter(n=>!String(n).startsWith('▣')).sort().map(n=>`<option ${n===dnf?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th>${W.map((w,i)=>`<th colspan="${T.length}" class="wk${i}">${w.n}</th>`).join('')}<th rowspan="2">Δ Total</th><th rowspan="2">Miss units (Cur)</th></tr><tr class="h2">${W.map(()=>T.map(t=>`<th>${t==='All'?'Total':t}</th>`).join('')).join('')}</tr>`;
+  (dnf==='ALL'?['ALL',...D.order]:[dnf]).forEach(n=>{const z=n.startsWith('▣'),cls=n==='ALL'?'tot':z?'zone':'';
     h+=`<tr class="${cls}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td>`;
     W.forEach(w=>T.forEach(t=>{const b=bpsOf(deaWeek(D,n,w,t));h+=`<td class="${bCls(b)}">${fB(b)}</td>`;}));
     const c=bpsOf(deaWeek(D,n,W[1],'All')),p=bpsOf(deaWeek(D,n,W[0],'All'));
@@ -850,8 +852,8 @@ function askOB(nd,force){
   if(!S.cpt||nd==='ALL')return;
   if(!force&&!window._obGo)return;   // v2.0.5: open FCLM tabs only after a manual Refresh / Reload inbound
   const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
-  const rc=new Date(TODAY); rc.setDate(rc.getDate()-3); const recent=dKey(rc);   // the last 3 days can still change in FCLM
-  const need=force?days:days.filter(k=>k>=recent||obv(nd,new Date(k+'T00:00:00'))==null);
+  const rc=new Date(TODAY); rc.setDate(rc.getDate()-1); const recent=dKey(rc);   // v3.0.1: only previous day + today are re-read
+  const need=days.filter(k=>k>=recent||obv(nd,new Date(k+'T00:00:00'))==null);   // back dates already filled -> no FCLM
   const sig=nd+need.join();
   if(!need.length||(!force&&obAsked===sig))return; obAsked=sig;
   const msg={type:'rd-fclm',node:nd,days:need,force:!!force};
@@ -1109,6 +1111,7 @@ function render(){
   try{rcaWire();}catch(e){}
   try{renderPanel();}catch(e){console.error(e);}
   {const b=$('refresh');if(b&&!b.disabled)b.textContent=rLbl();}
+  const dnw=$('deaNwF'); if(dnw)dnw.onchange=e=>{S.deaNwF=e.target.value;LS.set('rd-dea-nwf',S.deaNwF);render();};
   const flf=$('flNwF'); if(flf)flf.onchange=e=>{S.flNwF=e.target.value;LS.set('rd-fl-nwf',S.flNwF);render();};
   const nwf=$('cptNwF'); if(nwf)nwf.onchange=e=>{S.cptNwF=e.target.value;LS.set('rd-cpt-nwf',S.cptNwF);render();};
   const obR=$('obR'); if(obR)obR.onclick=()=>{const nd=S.nodes.cpt; if(S.ob)delete S.ob[nd]; save(); askOB(nd,true); toast('Reloading inbound volume for '+nd+'…',5000); render();};
@@ -1219,6 +1222,64 @@ window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object
   if(m.type==='rd-error'&&isLogin(m.text))showMidway(/fclm/i.test(m.text)?'fclm':'ripple');
   if(m.type==='rd-fclm-data'&&m.err&&isLogin(m.err))showMidway('fclm');
 });
+
+// ================= My Site & Troubleshoot (v3.1.0) =================
+// Every user sets their own FC + SC once. Dropdowns, FCLM inbound and DEA Deep Dive all use it.
+const MYS={get:()=>{try{return JSON.parse(LS.get('rd-site')||'null');}catch(e){return null;}}};
+function applySite(st,first){
+  if(!st)return; CFG.DEFAULT_NODE={dea:st.fc,fl:st.fc,cpt:st.sc};
+  if(first||!S.nodes.dea||S.nodes.dea==='ALL')S.nodes.dea=st.fc; S.nodes.fl=st.fc; if(first||!S.nodes.cpt||S.nodes.cpt==='ALL')S.nodes.cpt=st.sc;
+  S.deaNwF='';LS.set('rd-dea-nwf','');LS.set('rd-nodes',JSON.stringify(S.nodes));
+}
+const postSite=()=>{const st=MYS.get();if(!st)return;const m={type:'rd-site',fc:st.fc,sc:st.sc};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');};
+window._diag={};
+function siteModal(){
+  if($('siteBox'))return; const st=MYS.get()||{fc:'',sc:''};
+  const fcL=[...new Set([...(S.dea?S.dea.nodes:[]),...(S.fl?S.fl.rows.map(r=>r.node):[])])].filter(n=>n&&n!=='ALL'&&n!=='INFC'&&!String(n).startsWith('▣')).sort();
+  const scL=S.cpt?[...S.cpt.nodes].sort():[];
+  const obN=st.sc&&S.ob&&S.ob[st.sc]?Object.keys(S.ob[st.sc]).length:0;
+  const ok=v=>v?'<b style="color:#0a6b4f">✔</b>':'<b style="color:#b3261e">✖</b>';
+  const dg=window._diag||{}, dm=dg.direct||{};
+  const d=document.createElement('div');d.id='siteBox';
+  d.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center';
+  d.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:520px;width:94%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-size:13.5px;max-height:92vh;overflow:auto">
+   <div style="font-size:18px;font-weight:800;color:#232f3e">My Site</div>
+   <div style="color:#545b64;margin:4px 0 14px">Enter your own site once. DEA / Fluid use the FC, Dock CPT, FCLM inbound and DEA Deep Dive use the SC.</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <label class="fld">FC (DEA · Fluid)<input id="sFC" list="sFCl" value="${esc(st.fc||'')}" placeholder="e.g. DEL5" style="text-transform:uppercase;padding:8px;border:1px solid #c6ccd3;border-radius:6px;font-weight:700"></label>
+    <label class="fld">SC (Dock CPT · FCLM · Deep Dive)<input id="sSC" list="sSCl" value="${esc(st.sc||'')}" placeholder="e.g. GURX" style="text-transform:uppercase;padding:8px;border:1px solid #c6ccd3;border-radius:6px;font-weight:700"></label>
+   </div>
+   <datalist id="sFCl">${fcL.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="sSCl">${scL.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+   <div style="font-size:15px;font-weight:800;color:#232f3e;margin:18px 0 6px">Troubleshoot</div>
+   <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+    <tr><td>${ok($('conn').classList.contains('ok'))}</td><td>Ripple Dashboard script running in Tampermonkey</td></tr>
+    <tr><td>${ok(dm.cpt&&dm.fl&&dm.dea)}</td><td>Direct mode (no Ripple tab): CPT ${ok(dm.cpt)} · Fluid ${ok(dm.fl)} · DEA ${ok(dm.dea)} · Deep Dive ${ok(dm.rca)}<br><span style="color:#545b64">✖ = learns on the next Refresh (one Ripple tab opens once)</span></td></tr>
+    <tr><td>${ok(S.dea&&S.cpt&&S.fl)}</td><td>Data loaded: DEA ${ok(S.dea)} · CPT ${ok(S.cpt)} · Fluid ${ok(S.fl)} · Deep Dive ${ok(S.rca)}</td></tr>
+    <tr><td>${ok(obN)}</td><td>FCLM inbound for ${esc(st.sc||'your SC')}: ${obN} day(s) saved${S.obErr?` · <span style="color:#b3261e">${esc(S.obErr)}</span>`:''}</td></tr>
+    <tr><td>${ok(!dg.frameBad)}</td><td>Hidden frame allowed${dg.frameBad?' (Midway blocks it - background tabs are used, this is OK)':''}</td></tr>
+   </table>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="tMw">Open Midway sign-in</button><button class="btn" id="tDir">Reset direct mode</button><button class="btn" id="tClr">Clear saved data</button></div>
+   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">${MYS.get()?'<button class="btn" id="sX">Close</button>':''}<button class="btn o" id="sOK">Save &amp; load my site</button></div></div>`;
+  document.body.appendChild(d);
+  if($('sX'))$('sX').onclick=()=>d.remove();
+  $('tMw').onclick=()=>{d.remove();showMidway('ripple','Sign in to Midway once.');};
+  $('tDir').onclick=()=>{const m={type:'rd-diag',reset:true};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');toast('Direct mode reset. Next Refresh learns it again.',5000);d.remove();};
+  $('tClr').onclick=()=>{if(!confirm('Clear all saved dashboard data on this computer?'))return;['rd-model','rd-nodes'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});location.reload();};
+  $('sOK').onclick=()=>{
+    const fc=$('sFC').value.trim().toUpperCase(), sc=$('sSC').value.trim().toUpperCase();
+    if(!/^[A-Z0-9]{3,6}$/.test(fc)||!/^[A-Z0-9]{3,6}$/.test(sc)){toast('Enter a valid FC and SC code (e.g. DEL5, GURX)',5000);return;}
+    const old=MYS.get(); LS.set('rd-site',JSON.stringify({fc,sc,t:Date.now()})); applySite({fc,sc},true); postSite(); d.remove(); render();
+    const newSC=!old||old.sc!==sc, have=S.ob&&S.ob[sc]&&Object.keys(S.ob[sc]).length;
+    if(!S.dea||!S.cpt||!S.fl){toast(`Site saved: ${fc} / ${sc}. Loading all reports…`,5000);window._obWant=true;doRefresh(null);}
+    else if(newSC||!have){obAsked='';askOB(sc,true);toast(`Site saved: ${fc} / ${sc}. Loading the full FCLM inbound for ${sc}…`,6000);}   // new site -> all days from FCLM
+    else toast(`Site saved: ${fc} / ${sc}`,4000);
+  };
+}
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
+  if(m.type==='rd-hello'){postSite();const q={type:'rd-diag'};window.postMessage(q,'*');if(window.parent!==window)window.parent.postMessage(q,'*');}
+  if(m.type==='rd-diag-res'){window._diag=m;}
+});
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
@@ -1314,13 +1375,17 @@ $('fileIn').onchange=e=>handleFiles([...e.target.files]);
 document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot');if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
 
 load();
+{const st=MYS.get();if(st)applySite(st,false);}
 S.cptNwF=LS.get('rd-cpt-nwf')||'ALL';
 S.flNwF=LS.get('rd-fl-nwf')||'ALL';
+S.deaNwF=LS.get('rd-dea-nwf')||'';
 if(S.nodes.dea&&S.nodes.dea!=='ALL')S.nodes.fl=S.nodes.dea;   // one FC node for DEA + Fluid
 if(S.tab==='rca')S.tab='dea';
 if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
 Object.values(S.ob||{}).forEach(o=>Object.keys(o).forEach(k=>{if(okN(o[k])==null)delete o[k];}));   // drop NaN / empty values so they are fetched again   // clear old inbound cache
 render();
+$('mySite').onclick=siteModal;
+if(!MYS.get())setTimeout(siteModal,600);   // first use: ask for the user's own site
 setInterval(()=>{if(document.hidden||(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName)))return;render();},120000);
 window.postMessage({type:'rd-ping'},'*');   // tell the collector the page is ready
 if(window.parent!==window){   // opened inside Ripple
