@@ -643,12 +643,13 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.1</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.8</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
     <button class="btn o big" id="refresh" title="Fetch the latest DEA, Dock CPT and Fluid reports from Ripple">Refresh data from Ripple</button>
     <div class="stbox" id="stbox">Ready.</div>
+    <div id="beat" style="margin-top:6px;font-size:12.5px;padding:6px 10px;border-radius:6px;background:#f3f5f7;color:#545b64">⚪ Waiting for the Tampermonkey script…</div>
     <div id="daysum"></div>
     <div id="wktbl"></div>
   </section>
@@ -1044,7 +1045,8 @@ function rcaSel(){   // v2.0.7: Week + Date filters for DEA Deep Dive
   let wk=S.rcaWk||'ALL'; if(wk!=='ALL'&&!wks.includes(wk))wk='ALL';
   const dates=wk==='ALL'?all:all.filter(d=>rcaWkOf(d)===wk);
   let f=S.rcaPdd||'ALL'; if(f!=='ALL'&&!dates.includes(f))f='ALL';
-  const rs=rows.filter(r=>(wk==='ALL'||rcaWkOf(r.pdd)===wk)&&(f==='ALL'||String(r.pdd||'').slice(0,10)===f));
+  const till=S.dea&&S.dea.till||'';   // v3.3.5: same cut-off as DEA Miss (partial report day not shown)
+  const rs=rows.filter(r=>(!till||String(r.pdd||'').slice(0,10)<=till)&&(wk==='ALL'||rcaWkOf(r.pdd)===wk)&&(f==='ALL'||String(r.pdd||'').slice(0,10)===f));
   return {rows,wk,wks,dates,f,rs,ds:f==='ALL'?dates:[f]};
 }
 function viewRCA(full){
@@ -1055,7 +1057,7 @@ function viewRCA(full){
     return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
   const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
   return `<div id="rca-panel" style="background:#fff;border:1px solid #e2e5e9;border-radius:8px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
-   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span></b>
+   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span>${S.dea&&S.dea.till?` <span style="font-weight:600;font-size:12px;color:#c45500">· Data till: ${esc(S.dea.till)}</span>`:''}</b>
     <span style="display:flex;gap:8px;align-items:center">Week <select id="rca-wk"><option value="ALL">(All weeks)</option>${wks.map(k=>`<option value="${k}" ${k===wk?'selected':''}>${esc(wkLbl(k))}</option>`).join('')}</select>
     Date <select id="rca-pdd"><option value="ALL">(All dates)</option>${dates.map(opt).join('')}</select>
     <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export base file</button>
@@ -1154,7 +1156,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.1 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.8 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
@@ -1293,7 +1295,16 @@ function siteModal(){
 window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
   if(m.type==='rd-hello'){postSite();const q={type:'rd-diag'};window.postMessage(q,'*');if(window.parent!==window)window.parent.postMessage(q,'*');}
   if(m.type==='rd-diag-res'){window._diag=m;}
+  if(m.type==='rd-beat-alive'){window._alive=Date.now();window._sver=m.ver;}
+  if(m.type==='rd-beat'){window._alive=Date.now();window._sver=m.ver;window._beat=m;}
 });
+function drawBeat(){const el=$('beat');if(!el)return;const a=window._alive||0,b=window._beat,run=$('refresh')&&$('refresh').disabled;
+  if(!a||Date.now()-a>15000){el.style.background='#fdecea';el.style.color='#b3261e';el.textContent='🔴 Script not running - turn on "Ripple Dashboard" in Tampermonkey and reload (Ctrl+F5)';return;}
+  const age=b?Math.round((Date.now()-b.at)/1000):null, host=b?String(b.h||'').replace(/\.amazon\.(com|dev)$|^www\./,'').replace('ripple.in-analytics.fc','ripple'):'';
+  if(run&&b&&age<30){el.style.background='#e6f4ee';el.style.color='#0a6b4f';el.textContent=`🟢 Script v${window._sver} working · ${host} · ${b.t} · ${age}s ago`;}
+  else if(run){el.style.background='#fff6e5';el.style.color='#8a5300';el.textContent=`🟠 Script v${window._sver} running, no new step for ${age==null?'-':age}s${b?' · last: '+host+' · '+b.t:''}`;}
+  else{el.style.background='#f3f5f7';el.style.color='#545b64';el.textContent=`⚪ Script v${window._sver} connected · idle${b?' · last: '+b.t+' ('+(age<120?age+'s':Math.round(age/60)+' min')+' ago)':''}`;}}
+setInterval(drawBeat,1000);
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
