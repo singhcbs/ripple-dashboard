@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.10</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.14</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1157,7 +1157,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.10 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.14 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
@@ -1233,7 +1233,7 @@ function showMidway(kind,msg){
     $('mwGo').textContent='Waiting for sign-in…';$('mwGo').disabled=true;
     clearInterval(_mwIv);_mwIv=setInterval(()=>{if(_mwPop&&_mwPop.closed)midwayDone();},1000);};
 }
-const isLogin=t=>/login|midway|sign-?in/i.test(String(t||''));
+const isLogin=t=>/Midway sign-in required|FCLM sign-in required/i.test(String(t||''));   // v3.3.14: only real sign-in signals
 window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
   if(m.type==='rd-midway-ok'&&$('mwBox'))midwayDone();
   if(m.type==='rd-error'&&isLogin(m.text))showMidway(/fclm/i.test(m.text)?'fclm':'ripple');
