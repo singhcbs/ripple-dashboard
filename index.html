@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v3.1.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">v3.2.3</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -715,7 +715,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (Mercury / Tantei run in the background, this can take a few minutes)':'Refreshing…';
+const stLabel=t=>/^rca:\s*\S/i.test(t)?'DEA Deep Dive · '+String(t).replace(/^rca:\s*/i,''):/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (Mercury / Tantei run in the background, this can take a few minutes)':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
@@ -850,6 +850,7 @@ function avgDpmo(C,nd,w){const a=w.days.filter(d=>!future(d)&&obv(nd,d)).map(d=>
 let obAsked='';
 function askOB(nd,force){
   if(!S.cpt||nd==='ALL')return;
+  if(force)rdWorker();
   if(!force&&!window._obGo)return;   // v2.0.5: open FCLM tabs only after a manual Refresh / Reload inbound
   const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
   const rc=new Date(TODAY); rc.setDate(rc.getDate()-1); const recent=dKey(rc);   // v3.0.1: only previous day + today are re-read
@@ -1170,7 +1171,20 @@ window.addEventListener('message',ev=>{
   }
 });
 const TABREP={dea:'dea',cpt:'cpt',fl:'fl',rca:'rca'}, REPNAME={dea:'DEA Miss Analysis',cpt:'Dock CPT',fl:'Fluid Compliance',rca:'DEA Deep Dive'};
-function doRefresh(only){   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
+
+// v3.2.0: one small popup window on top of the dashboard for FCLM / Tantei / Mercury / Ripple pages (closes itself)
+function rdWorker(){
+  if(window.parent!==window)return null;
+  try{let w=window.__rdWorker;if(w&&!w.closed)return w;
+    const Wd=460,Ht=340,L=(screen.availLeft||0)+screen.availWidth-Wd-24,T=(screen.availTop||0)+screen.availHeight-Ht-70;
+    w=window.open('about:blank','rd-worker',`popup=yes,width=${Wd},height=${Ht},left=${L},top=${T}`);
+    if(w){try{w.document.title='Ripple Dashboard · working';w.document.body.style.cssText='margin:0;font:14px Arial;background:#232f3e;color:#fff';w.document.body.innerHTML='<div style="padding:22px"><b style="color:#ff9900">Ripple Dashboard</b><br><br>Loading FCLM / Tantei / Ripple pages here.<br>This small window closes by itself - keep working on the dashboard.</div>';}catch(e){}window.__rdWorker=w;}
+    return w;}catch(e){return null;}
+}
+function doRefresh(only){
+  rdWorker();
+  clearInterval(window._ddW); if(only==='rca'){window._ddW=setInterval(()=>{const b=$('refresh');if(!b||!b.disabled){clearInterval(window._ddW);return;}
+    if(Date.now()-(window._lastMsg||0)>240000){clearInterval(window._ddW);b.disabled=false;b.textContent=rLbl();setStatus('err','DEA Deep Dive stopped: no progress for 4 minutes','Open mercury.amazon.com once and sign in (Midway), then click Run Deep Dive again.');}},15000);}   // v3.2.3   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
   if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
   window._lastMsg=Date.now();window._only=only||null;
   setStatus('run',only?`Refreshing ${REPNAME[only]}`:'Refreshing all reports','Please keep this page open.');
