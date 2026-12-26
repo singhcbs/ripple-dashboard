@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.8</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.9</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1036,6 +1036,7 @@ function mergeRCA(old,neu){
   const fl=new Date(TODAY);fl.setDate(fl.getDate()-fl.getDay()-7*(CFG.RCA_KEEP_WEEKS-1));const floor=dKey(fl);
   const seen=new Set(),rows=[...keep,...neu.rows].filter(r=>{const d=day(r);if(d&&d<floor)return false;const k=(r.tracking_id||'')+'|'+d+'|'+(r.parent_container_label||'');if(seen.has(k))return false;seen.add(k);return true;});
   rows.sort((a,b)=>day(a)<day(b)?-1:day(a)>day(b)?1:0);
+  {const first={},F=['Remarks','FC Controllable/FC Non-Controllable','Missshort Lane'];rows.forEach(r=>{const k=String(r.tracking_id??'').replace(/\D/g,'');if(!k)return;if(!first[k])first[k]=r;else F.forEach(f=>r[f]=first[k][f]);});}   // v3.3.9: duplicate TID = original remarks
   return {...neu,rows};
 }
 const rcaWkOf=d=>{const x=new Date(String(d||'').slice(0,10)+'T00:00:00');if(isNaN(x))return '';x.setDate(x.getDate()-x.getDay());return dKey(x);};
@@ -1045,7 +1046,7 @@ function rcaSel(){   // v2.0.7: Week + Date filters for DEA Deep Dive
   let wk=S.rcaWk||'ALL'; if(wk!=='ALL'&&!wks.includes(wk))wk='ALL';
   const dates=wk==='ALL'?all:all.filter(d=>rcaWkOf(d)===wk);
   let f=S.rcaPdd||'ALL'; if(f!=='ALL'&&!dates.includes(f))f='ALL';
-  const till=S.dea&&S.dea.till||'';   // v3.3.5: same cut-off as DEA Miss (partial report day not shown)
+  const till=(()=>{const x=new Date(TODAY);x.setDate(x.getDate()-2);return dKey(x);})();   // v3.3.9: Deep Dive = up to D-2
   const rs=rows.filter(r=>(!till||String(r.pdd||'').slice(0,10)<=till)&&(wk==='ALL'||rcaWkOf(r.pdd)===wk)&&(f==='ALL'||String(r.pdd||'').slice(0,10)===f));
   return {rows,wk,wks,dates,f,rs,ds:f==='ALL'?dates:[f]};
 }
@@ -1057,7 +1058,7 @@ function viewRCA(full){
     return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
   const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
   return `<div id="rca-panel" style="background:#fff;border:1px solid #e2e5e9;border-radius:8px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
-   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span>${S.dea&&S.dea.till?` <span style="font-weight:600;font-size:12px;color:#c45500">· Data till: ${esc(S.dea.till)}</span>`:''}</b>
+   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span><span style="font-weight:600;font-size:12px;color:#c45500"> · Data till (D-2): ${esc((()=>{const x=new Date(TODAY);x.setDate(x.getDate()-2);return dKey(x);})())}</span></b>
     <span style="display:flex;gap:8px;align-items:center">Week <select id="rca-wk"><option value="ALL">(All weeks)</option>${wks.map(k=>`<option value="${k}" ${k===wk?'selected':''}>${esc(wkLbl(k))}</option>`).join('')}</select>
     Date <select id="rca-pdd"><option value="ALL">(All dates)</option>${dates.map(opt).join('')}</select>
     <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export base file</button>
@@ -1156,7 +1157,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.8 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.9 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
