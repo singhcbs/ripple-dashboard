@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.9</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.10</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -1157,7 +1157,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.9 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.10 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
@@ -1304,7 +1304,9 @@ function drawBeat(){const el=$('beat');if(!el)return;const a=window._alive||0,b=
   const age=b?Math.round((Date.now()-b.at)/1000):null, host=b?String(b.h||'').replace(/\.amazon\.(com|dev)$|^www\./,'').replace('ripple.in-analytics.fc','ripple'):'';
   if(run&&b&&age<30){el.style.background='#e6f4ee';el.style.color='#0a6b4f';el.textContent=`🟢 Script v${window._sver} working · ${host} · ${b.t} · ${age}s ago`;}
   else if(run){el.style.background='#fff6e5';el.style.color='#8a5300';el.textContent=`🟠 Script v${window._sver} running, no new step for ${age==null?'-':age}s${b?' · last: '+host+' · '+b.t:''}`;}
-  else{el.style.background='#f3f5f7';el.style.color='#545b64';el.textContent=`⚪ Script v${window._sver} connected · idle${b?' · last: '+b.t+' ('+(age<120?age+'s':Math.round(age/60)+' min')+' ago)':''}`;}}
+  else{const st=$('stbox'),ok=st&&/complete|ready|done/i.test(st.textContent),bad=st&&/issue|fail|stopped/i.test(st.textContent);   // v3.3.10: idle = show only the result, not the old step text
+    el.style.background=bad?'#fdecea':'#e6f4ee';el.style.color=bad?'#b3261e':'#0a6b4f';
+    el.textContent=`${bad?'⚠️':'✅'} Script v${window._sver} connected · ${bad?'last run had an issue (see above)':ok?'last run finished - nothing running now':'ready - click Refresh'}`;}}
 setInterval(drawBeat,1000);
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
