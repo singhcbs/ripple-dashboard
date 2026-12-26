@@ -643,6 +643,1463 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.15</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
+    <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
+    <div class="info" id="cInfo"></div>
+    <button class="btn o big" id="refresh" title="Fetch the latest DEA, Dock CPT and Fluid reports from Ripple">Refresh data from Ripple</button>
+    <div class="stbox" id="stbox">Ready.</div>
+    <div id="beat" style="margin-top:6px;font-size:12.5px;padding:6px 10px;border-radius:6px;background:#f3f5f7;color:#545b64">⚪ Waiting for the Tampermonkey script…</div>
+    <div id="daysum"></div>
+    <div id="wktbl"></div>
+  </section>
+  <div id="view"></div>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// ================= CONFIG =================
+const CFG = {
+  DEA_RED_BPS: 6,            // above this bps = red
+  CPT_DAY_START: '11:30',    // Day shift
+  CPT_DAY_END: '21:45',      // otherwise Night
+  FLUID_GOAL_PCT: 0.95,      // above this % = red
+  CPT_DPMO_GOAL: 99,         // above this DPMO = red
+  DEFAULT_NODE: { dea: 'DEL5', cpt: 'GURX', fl: 'DEL5' },   // replaced by the user's own site (⚙ My Site)
+  RCA_KEEP_WEEKS: 16,        // DEA Deep Dive: keep this many weeks of history
+  RIPPLE_URL: 'https://ripple.in-analytics.fc.amazon.dev',
+  FCLM_URL: 'https://fclm-portal.amazon.com',   // default node per report
+  REASONS: ['missort','vpm','virtual_departure','rolled_freight','fc_scan_late','late_departure','reslam'],
+  FLUID_RE: /^(infc\s+)?non\s*fluid[\s_]*in[\s_]*fluid$/i,
+  NON_FLUID_RE: /^(infc\s+)?fluid[\s_]*in[\s_]*non\s*fluid$/i,
+};
+// ================================================================
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const pad=n=>String(n).padStart(2,'0');
+const dKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dLbl=d=>`${pad(d.getDate())} ${MON[d.getMonth()]}`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+const $=id=>document.getElementById(id);
+const LS={get:k=>{try{return window.localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{window.localStorage.setItem(k,v);}catch(e){}}};
+const toast=(m,ms=3500)=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms);};
+
+function normDay(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date)return dKey(v);
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;}
+  const s=String(v).trim();
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  return null;
+}
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,''); const delim=t.split('\n')[0].includes('\t')?'\t':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true; else if(ch===delim){row.push(cur.trim());cur='';}
+    else if(ch==='\n'){row.push(cur.trim());rows.push(row);row=[];cur='';} else if(ch!=='\r')cur+=ch;}
+  if(cur||row.length){row.push(cur.trim());rows.push(row);}
+  return rows;
+}
+
+// ================= Weeks (Sun-Sat) =================
+function weeks(anchorKey){
+  const t=new Date(); t.setHours(0,0,0,0);
+  const sel=(typeof S!=='undefined'&&S.selWeek)?S.selWeek:null;
+  let a=t; if(sel)a=new Date(sel+'T00:00:00'); else if(anchorKey){const x=new Date(anchorKey+'T00:00:00'); if(x<t)a=x;}
+  const cs=new Date(a); cs.setDate(a.getDate()-a.getDay());
+  const mk=(s,n)=>{const days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d);}return{n,days,s:days[0],e:days[6]};};
+  const ps=new Date(cs); ps.setDate(cs.getDate()-7);
+  return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
+}
+const STALE_MIN=30;
+const stLabel=t=>/^rca:\s*\S/i.test(t)?'DEA Deep Dive · '+String(t).replace(/^rca:\s*/i,''):/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (Mercury / Tantei run in the background, this can take a few minutes)':'Refreshing…';
+const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
+const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
+
+// ================= Parsers (raw rows -> model) =================
+// DEA: raw sheet — warehouse_id, total_units, post_slam_missed_units, ship_option_group, pdd, zone, reasons
+function parseDEA(rows){
+  const H=rows[0].map(x=>String(x||'').trim().toLowerCase()), col=n=>H.indexOf(n);
+  const iN=col('warehouse_id'),iT=col('total_units'),iM=col('post_slam_missed_units'),iTy=col('ship_option_group'),iD=col('pdd'),iZ=col('zone');
+  if([iN,iT,iM,iTy,iD].some(i=>i<0))throw new Error('DEA raw file: required columns not found. Headers: '+H.join(' | '));
+  const iR=CFG.REASONS.map(col), agg={}, zoneOf={}, types=new Set();
+  const add=(k,d,ty,t,m,rs)=>{const n=agg[k]||(agg[k]={}),x=n[d]||(n[d]={}),y=x[ty]||(x[ty]={t:0,m:0,r:CFG.REASONS.map(()=>0)});y.t+=t;y.m+=m;rs.forEach((v,j)=>y.r[j]+=v);};
+  let maxD='';
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||!r[iN]||!r[iTy])continue;
+    const d=normDay(r[iD]); if(!d)continue;
+    const g=String(r[iTy]); const ty=/icon/i.test(g)?'Icon':/prem/i.test(g)?'Premium':/stand/i.test(g)?'Standard':null; if(!ty)continue;
+    types.add(ty); if(d>maxD)maxD=d;
+    const t=+r[iT]||0,m=+r[iM]||0,rs=iR.map(k=>k>=0?(+r[k]||0):0);
+    const node=String(r[iN]).trim(), zone=iZ>=0&&r[iZ]?String(r[iZ]).trim().toUpperCase():'OTHER';
+    zoneOf[node]=zone; add(node,d,ty,t,m,rs); add('ALL',d,ty,t,m,rs); add('▣ '+zone,d,ty,t,m,rs);
+  }
+  const zones=[...new Set(Object.values(zoneOf))].sort(), order=[];
+  zones.forEach(z=>{order.push('▣ '+z);Object.keys(zoneOf).filter(n=>zoneOf[n]===z).sort().forEach(n=>order.push(n));});
+  return {agg,order,nodes:Object.keys(zoneOf).sort(),types:['Premium','Standard','Icon'].filter(t=>types.has(t)),maxD};
+}
+// Dock CPT: node, cpt_day, cpt_date (each row = 1 miss), remove duplicate tracking_id+cpt_date
+function parseCPT(rows){
+  const H=rows[0].map(h=>String(h||'').replace(/^\ufeff/,'').trim()), f=n=>H.findIndex(h=>norm(h)===norm(n));
+  let iN=f('node'); if(iN<0)iN=H.findIndex(h=>/^(site|fc|warehouse|warehouse_id|fc_id|node_id)$/i.test(h));
+  const iDay=f('cpt_day'),iDt=f('cpt_date'),iT=f('tracking_id');
+  if(iN<0||iDay<0||iDt<0)throw new Error('Dock CPT file: required columns (node, cpt_day, cpt_date) not found. Headers: '+H.join(' | '));
+  const toMin=s=>{const[h,m]=s.split(':').map(Number);return h*60+m;}, ds=toMin(CFG.CPT_DAY_START), de=toMin(CFG.CPT_DAY_END);
+  const c={},seen=new Set(),nodes=new Set(),det=[];let maxD='';
+  const xi=['lane'].map(n=>f(n)).filter(i=>i>=0);   // lane as extra column
+  for(let i=1;i<rows.length;i++){const r=rows[i]; if(!r||r.length<2)continue;
+    const key=iT>=0?r[iT]+'|'+r[iDt]:r.join('|'); if(seen.has(key))continue; seen.add(key);
+    let dt=r[iDt]; if(typeof dt==='number'){const x=new Date(Math.round((dt-25569)*864e5));dt=`${dKey(new Date(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()))} ${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`;}
+    const m=String(dt).match(/(\d{1,2}):(\d{2})/); if(!m)continue;
+    const mins=+m[1]*60+ +m[2], sh=mins>=ds&&mins<=de?'Day':'Night';
+    const d=normDay(r[iDay]); if(!d)continue; if(d>maxD)maxD=d;
+    const n=String(r[iN]).trim(); nodes.add(n);
+    for(const k of [n,'ALL']){const a=c[k]||(c[k]={}),b=a[d]||(a[d]={Day:0,Night:0});b[sh]++;}
+    det.push([n,d,sh,iT>=0?String(r[iT]):'',String(dt),...xi.map(j=>r[j]??'')]);
+  }
+  return {c,nodes:[...nodes].sort(),maxD,det,xh:xi.map(i=>H[i])};
+}
+// Fluid: "Daily Trend" layout — Node | Label | date1 | date2 ...
+function parseFluid(sheets){
+  const pct=c=>{if(c==null||String(c).trim()===''||String(c).trim()==='-')return null;let v=parseFloat(String(c).replace(/[^0-9.\-]/g,''));if(isNaN(v))return null;if(!/%/.test(c)&&v<1)v*=100;return v;};
+  for(const R of sheets){
+    let hi=-1; for(let i=0;i<Math.min(R.length,40);i++)if(R[i].filter(x=>normDay(x)).length>=2){hi=i;break;}
+    if(hi<0)continue;
+    const dc={}; R[hi].forEach((x,c)=>{const k=normDay(x);if(k&&!(k in dc))dc[k]=c;});
+    const first=Math.min(...Object.values(dc)), dates=Object.keys(dc).sort(), rows=[]; let blk=null;
+    for(let i=hi+1;i<R.length;i++){const r=R[i]; const cells=r.slice(0,first).map(x=>String(x).trim()).filter(Boolean); const label=cells[cells.length-1]||'';
+      if(/total/i.test(label)){if(blk)rows.push(blk); blk={node:/^infc/i.test(label)?'INFC':(cells.length>1?cells[0]:''),f:{},n:{},t:{}};
+        dates.forEach(d=>{const v=parseFloat(String(r[dc[d]]).replace(/[^0-9.\-]/g,''));if(!isNaN(v))blk.t[d]=v;});continue;}
+      if(!blk)continue; if(cells.length>1&&!blk.node)blk.node=cells[0];
+      const tg=CFG.FLUID_RE.test(label)?blk.f:CFG.NON_FLUID_RE.test(label)?blk.n:null;
+      if(tg)dates.forEach(d=>{const v=pct(r[dc[d]]);if(v!=null)tg[d]=v;});
+    }
+    if(blk)rows.push(blk); rows.forEach((b,i)=>{if(!b.node)b.node=`Node ${i+1}`;});
+    const has=dates.filter(d=>rows.some(r=>d in r.f||d in r.n));
+    if(rows.length&&has.length)return {rows,dates:has,maxD:has[has.length-1]};
+  }
+  throw new Error('Fluid file: Daily Trend dates or Fluid rows not found');
+}
+
+// ================= State =================
+const S={dea:null,cpt:null,fl:null,ts:{},src:'',tab:'dea',nodes:(()=>{try{return Object.assign({},CFG.DEFAULT_NODE,JSON.parse(LS.get('rd-nodes')||'{}'));}catch(e){return {...CFG.DEFAULT_NODE};}})()};
+function save(){const o={dea:S.dea,cpt:S.cpt,fl:S.fl,rca:S.rca,ts:S.ts,src:S.src,ob:S.ob};try{window.localStorage.setItem('rd-model',JSON.stringify(o));}catch(e){try{LS.set('rd-model',JSON.stringify({...o,cpt:S.cpt&&{...S.cpt,det:null}}));}catch(e2){}}}
+function load(){try{const x=JSON.parse(LS.get('rd-model')||'null');if(x)Object.assign(S,x);}catch(e){}}
+
+// ================= Helpers for view =================
+const bpsOf=x=>x&&x.t?x.m/x.t*1e4:null;
+const fB=v=>v==null?'–':v.toFixed(1);
+const bCls=v=>v==null?'f':v>CFG.DEA_RED_BPS?'r':v===0?'g':'';
+const fP=v=>v==null?'–':v.toFixed(2)+'%';
+const pCls=v=>v==null?'f':v>CFG.FLUID_GOAL_PCT?'r':'g';
+function delta(c,p,unit,dec=1){if(c==null||p==null)return '<span style="color:#565959">— vs prev</span>';const df=c-p;
+  return `<span class="${df>0?'up':'dn'}">${df>0?'▲':df<0?'▼':'■'} ${Math.abs(df).toFixed(dec)}${unit}</span> <span style="color:#565959">vs prev week</span>`;}
+function deltaPct(c,p){if(!p)return '<span style="color:#565959">— vs prev</span>';const x=Math.round((c-p)/p*100);
+  return `<span class="${x>0?'up':'dn'}">${x>0?'▲':x<0?'▼':'■'} ${Math.abs(x)}%</span> <span style="color:#565959">vs prev week</span>`;}
+const future=d=>d>TODAY;
+function head(W,first,extra='Week'){
+  let h1=`<tr><th rowspan="2" style="text-align:left;left:0;z-index:3">${first}</th>`,h2='<tr class="h2">';
+  W.forEach((w,i)=>{h1+=`<th colspan="8" class="wk${i}">${w.n} <span style="font-weight:400;font-size:11px">(${dLbl(w.s)} – ${dLbl(w.e)})</span></th>`;
+    w.days.forEach(d=>h2+=`<th>${pad(d.getDate())}<br><small>${DOW[d.getDay()]}</small></th>`); h2+=`<th>${extra}</th>`;});
+  return h1+'</tr>'+h2+'</tr>';
+}
+
+// ---- DEA ----
+function deaCell(D,nd,d,ty){const x=((D.agg[nd]||{})[dKey(d)]||{});if(ty!=='All')return x[ty];const o={t:0,m:0};D.types.forEach(t=>{if(x[t]){o.t+=x[t].t;o.m+=x[t].m;}});return o.t?o:null;}
+function deaWeek(D,nd,w,ty){const o={t:0,m:0,r:CFG.REASONS.map(()=>0)};w.days.forEach(d=>(ty==='All'?D.types:[ty]).forEach(t=>{const x=((D.agg[nd]||{})[dKey(d)]||{})[t];if(x){o.t+=x.t;o.m+=x.m;x.r.forEach((v,k)=>o.r[k]+=v);}}));return o;}
+function viewDEA(full){
+  const D=S.dea; if(!D)return emptyMsg('DEA');
+  const W=weeks(D.maxD), nd=D.agg[S.nodes.dea]?S.nodes.dea:'ALL', T=[...D.types,'All'];
+  const lb=t=>t==='Premium'?'Premium':t==='Standard'?'Standard':t==='Icon'?'Icon':'Total';
+  let h=`<div class="kpis">${T.map(t=>{const c=bpsOf(deaWeek(D,nd,W[1],t)),p=bpsOf(deaWeek(D,nd,W[0],t));
+    return `<div class="kpi ${c==null?'':c>CFG.DEA_RED_BPS?'bad':'good'}"><div class="l">DEA ${lb(t)} — Current Week</div><div class="v ${bCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fB(c)} <small>bps</small></div>
+    <div class="d">${delta(c,p,' bps')}</div><div class="pw">Previous Week: <b>${fB(p)} bps</b> · Node: ${esc(nd)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  // Daily trend for selected node
+  h+=`<div class="sec">Daily Trend — ${esc(nd)}${D.till?` <span style="color:#c45500">· Data till: ${esc(D.till)}</span>`:''} <span class="legend">Red = above ${CFG.DEA_RED_BPS} bps</span></div><div class="wrap"><table>${head(W,'Type (bps)')}`;
+  T.forEach(t=>{h+=`<tr class="${t==='All'?'tot':''}"><td class="lbl">${lb(t)}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)||(D.till&&dKey(d)>D.till)){h+='<td class="f">·</td>';return;}const x=t==='All'?deaCell(D,nd,d,'All'):deaCell(D,nd,d,t),b=bpsOf(x);h+=`<td class="${bCls(b)}" title="${x?x.m+' miss / '+x.t+' units':''}">${fB(b)}</td>`;});const b=bpsOf(deaWeek(D,nd,w,t));h+=`<td class="wkc ${bCls(b)}">${fB(b)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  // Node-wise
+  const dnf=S.deaNwF==='ALL'?'ALL':(S.deaNwF&&D.agg[S.deaNwF]?S.deaNwF:(nd!=='ALL'?nd:'ALL'));   // v3.0.1: default = your site, (All Nodes) = everyone
+  h+=`<div class="sec" style="display:flex;align-items:center;gap:10px">Node-wise — Week bps (Previous vs Current) <select id="deaNwF" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600;font-size:13px"><option value="ALL" ${dnf==='ALL'?'selected':''}>All Nodes</option>${D.nodes.filter(n=>!String(n).startsWith('▣')).sort().map(n=>`<option ${n===dnf?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th>${W.map((w,i)=>`<th colspan="${T.length}" class="wk${i}">${w.n}</th>`).join('')}<th rowspan="2">Δ Total</th><th rowspan="2">Miss units (Cur)</th></tr><tr class="h2">${W.map(()=>T.map(t=>`<th>${t==='All'?'Total':t}</th>`).join('')).join('')}</tr>`;
+  (dnf==='ALL'?['ALL',...D.order]:[dnf]).forEach(n=>{const z=n.startsWith('▣'),cls=n==='ALL'?'tot':z?'zone':'';
+    h+=`<tr class="${cls}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td>`;
+    W.forEach(w=>T.forEach(t=>{const b=bpsOf(deaWeek(D,n,w,t));h+=`<td class="${bCls(b)}">${fB(b)}</td>`;}));
+    const c=bpsOf(deaWeek(D,n,W[1],'All')),p=bpsOf(deaWeek(D,n,W[0],'All'));
+    h+=`<td>${c==null||p==null?'–':`<span class="${c>p?'up':'dn'}">${c>p?'▲':'▼'} ${Math.abs(c-p).toFixed(1)}</span>`}</td><td>${deaWeek(D,n,W[1],'All').m.toLocaleString('en-IN')}</td></tr>`;});
+  h+='</table></div>';
+  // Reasons
+  const R=deaWeek(D,nd,W[1],'All').r, Rp=deaWeek(D,nd,W[0],'All').r, mx=Math.max(1,...R,...Rp);
+  h+=`<div class="sec">Miss Reasons — ${esc(nd)} (units) <span class="legend"><i style="background:#9aa7b4"></i>Prev <i style="background:#146eb4"></i>Current</span></div><div class="card">`;
+  CFG.REASONS.forEach((r,k)=>{h+=`<div class="bar"><div class="n" style="width:130px">${r}</div><div class="t"><i class="" style="width:${Rp[k]/mx*100}%;background:#9aa7b4;height:50%"></i><i style="width:${R[k]/mx*100}%;height:50%"></i></div><div class="v">${Rp[k]} → <b>${R[k]}</b></div></div>`;});
+  return h+'</div>'+`<div class="sec" style="margin-top:24px;font-size:16px">DEA Deep Dive</div>`+viewRCA(true);   // v2.0.7: DEA RCA merged here
+}
+// ---- CPT ----
+function cptVal(C,nd,d,sh){const x=((C.c[nd]||{})[dKey(d)]);if(!x)return 0;return sh==='Total'?x.Day+x.Night:x[sh];}
+const cptW=(C,nd,w,sh)=>w.days.reduce((a,d)=>a+cptVal(C,nd,d,sh),0);
+// ---- FCLM Inbound volume (provided by the collector) ----
+const okN=v=>{if(v==null||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));return isFinite(n)&&n>0?n:null;};   // valid positive numbers only
+const obv=(nd,d)=>okN(((S.ob||{})[nd]||{})[dKey(d)]);
+const obW=(nd,w)=>{let s=0,n=0;w.days.forEach(d=>{const v=obv(nd,d);if(v!=null&&!future(d)){s+=v;n++;}});return n?s:null;};
+const dpmo=(m,v)=>okN(v)?Math.round(m/v*1e6):null;
+const dCls=v=>v==null?'f':v<=CFG.CPT_DPMO_GOAL?'g':'r';
+const fN=v=>v==null||!isFinite(Number(v))?'–':Number(v).toLocaleString('en-IN');
+function avgDpmo(C,nd,w){const a=w.days.filter(d=>!future(d)&&obv(nd,d)).map(d=>dpmo(cptVal(C,nd,d,'Total'),obv(nd,d)));return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;}
+let obAsked='';
+function askOB(nd,force){
+  if(!S.cpt||nd==='ALL')return;
+  if(force)rdWorker();
+  if(!force&&!window._obGo)return;   // v2.0.5: open FCLM tabs only after a manual Refresh / Reload inbound
+  const W=weeks(S.cpt.maxD), days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const rc=new Date(TODAY); rc.setDate(rc.getDate()-1); const recent=dKey(rc);   // v3.0.1: only previous day + today are re-read
+  const need=days.filter(k=>k>=recent||obv(nd,new Date(k+'T00:00:00'))==null);   // back dates already filled -> no FCLM
+  const sig=nd+need.join();
+  if(!need.length||(!force&&obAsked===sig))return; obAsked=sig;
+  const msg={type:'rd-fclm',node:nd,days:need,force:!!force};
+  window._obGo=false;
+  window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
+  S.obState='loading'; S.obErr='';
+}
+function viewCPT(full){
+  const C=S.cpt; if(!C)return emptyMsg('Dock CPT');
+  const W=weeks(C.maxD), nd=C.c[S.nodes.cpt]?S.nodes.cpt:'ALL';
+  const k=(l,c,p,cls='')=>`<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${c.toLocaleString('en-IN')}</div><div class="d">${deltaPct(c,p)}</div><div class="pw">Previous Week: <b>${p.toLocaleString('en-IN')}</b> · Node: ${esc(nd)}</div></div>`;
+  const ct=cptW(C,nd,W[1],'Total'),pt=cptW(C,nd,W[0],'Total');
+  askOB(nd);
+  const cOB=obW(nd,W[1]),pOB=obW(nd,W[0]),cD=dpmo(ct,cOB),pD=dpmo(pt,pOB),cA=avgDpmo(C,nd,W[1]),pA=avgDpmo(C,nd,W[0]);
+  const obMsg=nd==='ALL'?'Select a node':S.obErr?S.obErr:S.obState==='loading'?'Loading inbound volume…':'Inbound volume not available';
+  const dk=(l,c,p,isD)=>`<div class="kpi ${isD&&c!=null?(c<=CFG.CPT_DPMO_GOAL?'good':'bad'):''}"><div class="l">${l}</div><div class="v ${isD?dCls(c):''}" style="display:inline-block;padding:0 6px;border-radius:5px">${c==null?`<span style="font-size:13px;color:#565959;font-weight:400">${obMsg}</span>`:fN(c)}</div><div class="d">${c!=null&&p!=null?(isD?delta(c,p,'',0):deltaPct(c,p)):''}</div><div class="pw">Previous Week: <b>${fN(p)}</b>${isD?' · Goal ≤ '+CFG.CPT_DPMO_GOAL:''}</div></div>`;
+  let h=`<div class="kpis">${k('Dock CPT Misses — Current Week',ct,pt,ct>pt?'bad':'good')}${k('Day Shift ('+CFG.CPT_DAY_START+'–'+CFG.CPT_DAY_END+')',cptW(C,nd,W[1],'Day'),cptW(C,nd,W[0],'Day'))}${k('Night Shift',cptW(C,nd,W[1],'Night'),cptW(C,nd,W[0],'Night'))}${dk('Week DPMO (Current)',cD,pD,true)}${dk('Avg DPMO / Day',cA,pA,true)}${dk('Inbound Volume (FCLM)',cOB,pOB,false)}</div>`;
+  if(!full)return h;
+  const mx=Math.max(1,...W.flatMap(w=>w.days.map(d=>cptVal(C,nd,d,'Total'))));
+  const heat=v=>v?`background:rgba(209,50,18,${Math.min(.85,.12+v/mx*.7)});color:${v/mx>.55?'#fff':'#111'};font-weight:700`:'';
+  h+=`<div class="sec">Daily — ${esc(nd)} (Day / Night) ${nd!=='ALL'?'<button class="btn" id="obR" style="padding:4px 10px;font-size:12px;margin-left:8px" title="Reload inbound volume for all days from FCLM">Reload inbound</button>':''}</div><div class="wrap"><table>${head(W,'Shift','Total')}`;
+  ['Day','Night','Total'].forEach(sh=>{h+=`<tr class="${sh==='Total'?'tot':''}"><td class="lbl">${sh==='Day'?'Day':sh==='Night'?'Night':'Total'}</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=cptVal(C,nd,d,sh);h+=`<td style="${sh!=='Total'?heat(v):''}">${v||'–'}</td>`;});h+=`<td class="wkc">${cptW(C,nd,w,sh)}</td>`;});h+='</tr>';});
+  h+=`<tr><td class="lbl">Inbound (FCLM)</td>`;W.forEach(w=>{w.days.forEach(d=>{h+=future(d)?'<td class="f">·</td>':`<td>${fN(obv(nd,d))}</td>`;});h+=`<td class="wkc">${fN(obW(nd,w))}</td>`;});h+='</tr>';
+  h+=`<tr class="tot"><td class="lbl">DPMO</td>`;W.forEach(w=>{w.days.forEach(d=>{if(future(d)){h+='<td class="f">·</td>';return;}const v=dpmo(cptVal(C,nd,d,'Total'),obv(nd,d));h+=`<td class="${dCls(v)}">${fN(v)}</td>`;});const v=dpmo(cptW(C,nd,w,'Total'),obW(nd,w));h+=`<td class="wkc ${dCls(v)}">${fN(v)}</td>`;});h+='</tr>';
+  h+='</table></div>';
+  // chart
+  h+=`<div class="sec">Trend <span class="legend"><i style="background:#146eb4"></i>Day <i style="background:#232f3e"></i>Night</span></div><div class="card"><div class="chart">`;
+  const days=W.flatMap(w=>w.days);
+  days.forEach(d=>{const a=cptVal(C,nd,d,'Day'),b=cptVal(C,nd,d,'Night');h+=`<div class="c">${future(d)?'':a+b}<div class="b stack" style="height:${(a+b)/mx*100}%"><div style="flex:${b};background:#232f3e;border-radius:4px 4px 0 0"></div><div style="flex:${a};background:#146eb4"></div></div></div>`;});
+  h+=`</div><div class="lab">${days.map(d=>`<div>${pad(d.getDate())}<br>${DOW[d.getDay()][0]}</div>`).join('')}</div></div>`;
+  // node-wise
+  const nf=S.cptNwF&&C.nodes.includes(S.cptNwF)?S.cptNwF:'ALL';   // v2.0.9: this table has its own Node filter (top SC dropdown stays on your site)
+  h+=`<div class="sec" style="display:flex;align-items:center;gap:10px">Node-wise — Weekly Misses <select id="cptNwF" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600;font-size:13px"><option value="ALL">All Nodes</option>${[...C.nodes].sort().map(n=>`<option ${n===nf?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="wrap"><table><tr><th style="text-align:left;left:0;z-index:3">Node</th><th class="wk0">Prev Week</th><th class="wk1">Cur Week</th><th>Total</th></tr>`;
+  (nf==='ALL'?['ALL',...C.nodes]:[nf]).sort((a,b)=>a==='ALL'?-1:b==='ALL'?1:cptW(C,b,W[1],'Total')-cptW(C,a,W[1],'Total')).forEach(n=>{
+    const c=cptW(C,n,W[1],'Total'),p=cptW(C,n,W[0],'Total');
+    h+=`<tr class="${n==='ALL'?'tot':''}"><td class="lbl">${n==='ALL'?'All Nodes':esc(n)}</td><td>${p}</td><td>${c}</td><td class="wkc">${p+c}</td></tr>`;});
+  h+='</table></div>';
+  h+=trackTable(C,nd,W);
+  return h;
+}
+// ---- Tracking ID table ----
+const TT={q:'',day:'',sh:'',f:{},lim:200};
+function trackTable(C,nd,W){
+  if(!C.det)return '<div class="sec">CPT Miss — Tracking IDs</div><div class="empty">Refresh data to load tracking ID details</div>';
+  const days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  const q=TT.q.toLowerCase();
+  const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[])];
+  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1]));
+  const byDay={}; base.forEach(r=>byDay[r[1]]=(byDay[r[1]]||0)+1);
+  if(TT.day&&!days.includes(TT.day))TT.day='';
+  const FI=[0,5].filter(i=>i<cols.length&&!(i===0&&nd!=='ALL'));
+  const pass=(r,skip)=>(!TT.day||r[1]===TT.day)&&(!TT.sh||r[2]===TT.sh)&&(!q||r.join(' ').toLowerCase().includes(q))
+    &&Object.entries(TT.f).every(([i,v])=>+i===skip||!FI.includes(+i)||String(r[i]??'')===v);
+  const L=base.filter(r=>pass(r,-1)).sort((a,b)=>a[4]<b[4]?1:-1);
+  const dl=k=>{const d=new Date(k+'T00:00:00');return `${dLbl(d)} (${DOW[d.getDay()]})`;};
+  const active=!!(TT.day||TT.sh||TT.q||Object.keys(TT.f).some(i=>FI.includes(+i)));
+  let h=`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows${TT.day?' · '+dl(TT.day):''}</span></div>
+  <div class="ctrl" style="margin-bottom:8px">
+    <label style="font-size:12px;font-weight:700">Date <select id="ttD"><option value="">All days (${base.length})</option>${days.slice().reverse().map(d=>`<option value="${d}" ${d===TT.day?'selected':''}>${dl(d)} · ${byDay[d]||0}</option>`).join('')}</select></label>
+    <label style="font-size:12px;font-weight:700">Shift <select id="ttS"><option value="">Day + Night</option><option ${TT.sh==='Day'?'selected':''}>Day</option><option ${TT.sh==='Night'?'selected':''}>Night</option></select></label>
+    <input id="ttQ" placeholder="Search tracking ID or lane" value="${esc(TT.q)}" style="padding:7px 10px;border:1px solid #c5ccd3;border-radius:6px;min-width:240px">
+    ${active?'<button class="btn" id="ttC">Clear filters</button>':''}
+    <button class="btn" id="ttX">Export tracking IDs${active?' (filtered)':''}</button>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${days.map(d=>`<button class="btn ttc" data-d="${d}" style="padding:4px 10px;font-size:12px;${d===TT.day?'background:#232f3e;color:#fff;border-color:#232f3e':''}">${dl(d)} <b>${byDay[d]||0}</b></button>`).join('')}</div>
+  <div class="wrap" style="max-height:520px"><table><tr>${cols.map(c=>`<th style="text-align:left">${esc(c)}</th>`).join('')}</tr>
+  <tr class="h2">${cols.map((c,i)=>{if(!FI.includes(i))return '<th></th>';
+    const vals=[...new Set(base.filter(r=>pass(r,i)).map(r=>String(r[i]??'')))].sort();
+    return `<th style="padding:3px 4px"><select class="ttf" data-i="${i}" style="width:100%;min-width:90px;font-size:11px;padding:2px;${TT.f[i]!=null?'background:#ffd480':''}"><option value="__ALL">(All)</option>${vals.map(v=>`<option value="${esc(v)}" ${TT.f[i]===v?'selected':''}>${esc(v||'(blank)')}</option>`).join('')}</select></th>`;}).join('')}</tr>`;
+  L.slice(0,TT.lim).forEach(r=>{h+=`<tr>${r.slice(0,cols.length).map((v,i)=>`<td style="text-align:left${i===3?';font-family:monospace;font-weight:700':''}">${esc(v)}</td>`).join('')}</tr>`;});
+  if(!L.length)h+=`<tr><td colspan="${cols.length}" style="padding:20px;color:#565959">No CPT misses for this filter</td></tr>`;
+  h+='</table></div>';
+  if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Show more (${(L.length-TT.lim).toLocaleString('en-IN')} remaining)</button></div>`;
+  setTimeout(()=>{
+    const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},350);};}
+    $('ttD')&&($('ttD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
+    $('ttS')&&($('ttS').onchange=e=>{TT.sh=e.target.value;TT.lim=200;render();});
+    $('ttM')&&($('ttM').onclick=()=>{TT.lim+=500;render();});
+    $('ttC')&&($('ttC').onclick=()=>{TT.day='';TT.sh='';TT.q='';TT.f={};TT.lim=200;render();});
+    document.querySelectorAll('.ttc').forEach(b=>b.onclick=()=>{TT.day=TT.day===b.dataset.d?'':b.dataset.d;TT.lim=200;render();});
+    document.querySelectorAll('.ttf').forEach(s=>s.onchange=()=>{const i=s.dataset.i;if(s.value==='__ALL')delete TT.f[i];else TT.f[i]=s.value;TT.lim=200;render();});
+    $('ttX')&&($('ttX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([cols,...L.map(r=>r.slice(0,cols.length))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CPT Tracking IDs');XLSX.writeFile(wb,`CPT_Miss_TrackingIDs_${nd}_${TT.day||'all'}.xlsx`);});
+  },0);
+  return h;
+}
+// ---- Fluid ----
+function flWeek(r,k,w){let a=0,b=0,c=0,n=0;w.days.forEach(d=>{const x=r[k][dKey(d)];if(x==null)return;const t=r.t[dKey(d)];if(t){a+=x*t;b+=t;}c+=x;n++;});return b?a/b:n?c/n:null;}
+function flRow(){const F=S.fl;if(!F)return null;return F.rows.find(r=>r.node===S.nodes.fl)||F.rows.find(r=>r.node==='INFC')||F.rows[0];}
+function viewFL(full){
+  const F=S.fl; if(!F)return emptyMsg('Fluid Compliance');
+  const W=weeks(F.maxD), R=flRow();
+  const TY=[['f','Non Fluid in Fluid'],['n','Fluid in Non Fluid']];
+  let h=`<div class="kpis">${TY.map(([k,l])=>{const c=flWeek(R,k,W[1]),p=flWeek(R,k,W[0]);
+    return `<div class="kpi ${c==null?'':c>CFG.FLUID_GOAL_PCT?'bad':'good'}"><div class="l">${l} — Current Week</div><div class="v ${pCls(c)}" style="display:inline-block;padding:0 6px;border-radius:5px">${fP(c)}</div><div class="d">${delta(c,p,'%',2)}</div><div class="pw">Previous Week: <b>${fP(p)}</b> · Goal ≤ ${CFG.FLUID_GOAL_PCT}% · ${esc(R.node)}</div></div>`;}).join('')}</div>`;
+  if(!full)return h;
+  h+=`<div class="sec">Daily — ${esc(R.node)} <span class="legend">Red = above ${CFG.FLUID_GOAL_PCT}%</span></div><div class="wrap"><table>${head(W,'Type (%)')}`;
+  TY.forEach(([k,l])=>{h+=`<tr><td class="lbl">${l}</td>`;W.forEach(w=>{w.days.forEach(d=>{const v=R[k][dKey(d)];h+=future(d)?'<td class="f">·</td>':`<td class="${pCls(v)}">${fP(v)}</td>`;});const v=flWeek(R,k,w);h+=`<td class="wkc ${pCls(v)}">${fP(v)}</td>`;});h+='</tr>';});
+  h+='</table></div>';
+  const fnf=S.flNwF&&F.rows.some(r=>r.node===S.flNwF)?S.flNwF:'ALL';   // v2.1.2: own Node filter for this table
+  h+=`<div class="sec" style="display:flex;align-items:center;gap:10px">Node-wise — Weekly Compliance <select id="flNwF" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600;font-size:13px"><option value="ALL">All Nodes</option>${[...new Set(F.rows.map(r=>r.node))].sort().map(n=>`<option ${n===fnf?'selected':''}>${esc(n)}</option>`).join('')}</select></div><div class="wrap"><table><tr><th rowspan="2" style="text-align:left;left:0;z-index:3">Node</th><th colspan="2" class="wk0">Previous Week</th><th colspan="2" class="wk1">Current Week</th></tr><tr class="h2"><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th><th>Non Fluid in Fluid</th><th>Fluid in Non Fluid</th></tr>`;
+  F.rows.filter(r=>fnf==='ALL'||r.node===fnf).forEach(r=>{h+=`<tr class="${r.node==='INFC'?'tot':''}"><td class="lbl">${esc(r.node)}</td>`;W.forEach(w=>['f','n'].forEach(k=>{const v=flWeek(r,k,w);h+=`<td class="${pCls(v)}">${fP(v)}</td>`;}));h+='</tr>';});
+  return h+'</table></div>';
+}
+function emptyMsg(n){return `<div class="empty">No ${n} data yet. Click <b>Refresh</b> or <b>Upload</b> a file.</div>`;}
+
+// ---- Overview ----
+function viewOV(){
+  if(!S.dea&&!S.cpt&&!S.fl&&!S.rca)return `<div class="empty" style="padding:60px"><div style="font-size:40px"></div><h2 style="color:#232f3e">Ripple Compliance Dashboard</h2>
+   <p>Click <b>Refresh</b> to load the latest reports from Ripple, or <b>Upload</b> raw files.</p></div>`;
+  let h='<div class="sec">DEA Miss Analysis</div>'+viewDEA(false)+'<div class="sec">DEA Deep Dive — Pivot</div>'+viewRCA(false)+'<div class="sec">Dock CPT Misses</div>'+viewCPT(false)+'<div class="sec">Fluid / Non-Fluid Compliance</div>'+viewFL(false);
+  // Top offenders
+  h+='<div class="sec">Top nodes this week (highest misses)</div><div class="grid3">';
+  if(S.dea){const D=S.dea,W=weeks(D.maxD);const L=D.nodes.map(n=>({n,v:bpsOf(deaWeek(D,n,W[1],'All'))})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>DEA Miss (bps)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.DEA_RED_BPS?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(1)}</div></div>`).join('')||'–'}</div>`;}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD);const L=C.nodes.map(n=>({n,v:cptW(C,n,W[1],'Total')})).filter(x=>x.v).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Dock CPT Misses</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="r2" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v}</div></div>`).join('')||'No misses'}</div>`;}
+  if(S.fl){const F=S.fl,W=weeks(F.maxD);const L=F.rows.filter(r=>r.node!=='INFC').map(r=>({n:r.node,v:flWeek(r,'f',W[1])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(CFG.FLUID_GOAL_PCT,...L.map(x=>x.v));
+    h+=`<div class="card"><h3>Non Fluid in Fluid (%)</h3>${L.map(x=>`<div class="bar"><div class="n">${esc(x.n)}</div><div class="t"><i class="${x.v>CFG.FLUID_GOAL_PCT?'r2':''}" style="width:${x.v/mx*100}%"></i></div><div class="v">${x.v.toFixed(2)}%</div></div>`).join('')||'–'}</div>`;}
+  return h+'</div>';
+}
+
+// ================= DEA RCA (same tables as the DEA RCA script) =================
+const RCA_COLS=['week','pdd','tracking_id','Fluid/Non-Fluid','FC Controllable/FC Non-Controllable','ob_lane','ship_option_group','route','lane2','Missshort Lane','Remarks','bucket','sub_bucket','parent_container_label'];
+const RCA_CSS=`<style>
+   #rca-panel .hd{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;color:#232f3e;padding:12px 18px;border-radius:8px 8px 0 0;border-bottom:1px solid #e2e5e9}
+   #rca-panel .hd select{padding:5px 10px;border-radius:6px;border:1px solid #c6ccd3;font-weight:600}
+   #rca-panel .xb{background:#c40000;color:#fff;border:0;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:700}
+   #rca-panel .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:14px 16px 4px}
+   #rca-panel .k{background:#fff;border-radius:10px;padding:10px 14px;border:1px solid #e2e5e9;border-top:4px solid #37475a}
+   #rca-panel .k .l{font-size:11px;color:#565959;text-transform:uppercase;font-weight:700;letter-spacing:.4px}
+   #rca-panel .k .v{font-size:26px;font-weight:800;margin-top:2px} #rca-panel .k .s{font-size:11.5px;color:#565959}
+   #rca-panel .sec{font-size:14px;font-weight:800;margin:14px 16px 8px;padding-left:8px;border-left:4px solid #ff9900;color:#232f3e}
+   #rca-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:0 16px}
+   #rca-panel .cd{background:#fff;border-radius:10px;border:1px solid #e2e5e9;overflow:hidden}
+   #rca-panel .cd h4{margin:0;padding:9px 14px;background:#f3f5f7;color:#232f3e;border-bottom:1px solid #e2e5e9;font-size:13px;display:flex;justify-content:space-between}
+   #rca-panel .cd table{width:100%;border-collapse:collapse}
+   #rca-panel .cd td{padding:7px 14px;border-bottom:1px solid #eef0f0;font-size:12.5px;background:#fff!important}
+   #rca-panel .cd tr.gt td{background:#eef1f4!important}
+   #rca-panel .cd td.n{text-align:right;font-weight:700;width:52px} #rca-panel .cd td.p{text-align:right;color:#565959;width:52px;font-size:11.5px}
+   #rca-panel .cd tr.gt td{background:#eef1f4;font-weight:800;border-top:2px solid #c5ccd3}
+   #rca-panel .bar{height:7px;border-radius:4px;margin-top:4px;background:#eef0f0;overflow:hidden} #rca-panel .bar i{display:block;height:100%;border-radius:4px}
+   #rca-panel .mx{border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #e2e5e9;white-space:nowrap}
+   #rca-panel .mx th{background:#f3f5f7;color:#232f3e;border-bottom:1px solid #e2e5e9;padding:7px 10px;font-weight:600;position:sticky;top:0}
+   #rca-panel .mx td{padding:6px 10px;border-bottom:1px solid #eef0f0;text-align:center}
+   #rca-panel .mx td.lb{text-align:left;font-weight:700} #rca-panel .mx tr.grp td{background:#f7f8fa;font-weight:800}
+   #rca-panel .mx tr.gt td{background:#fdf6e9;color:#16191f;font-weight:800;border-top:2px solid #e2e5e9}
+   #rca-panel .raw{border-collapse:collapse;background:#fff;white-space:nowrap;font-size:12px}
+   #rca-panel .raw th{background:#f3f5f7;color:#232f3e;padding:6px 9px;position:sticky;top:0;font-weight:600}
+   #rca-panel .raw td{padding:5px 9px;border-bottom:1px solid #eef0f0} #rca-panel .raw tr:nth-child(even) td{background:#fafbfc}
+   #rca-panel .tg{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+  </style>`;
+const rcaCnt=(rows,k)=>Object.entries(rows.reduce((m,r)=>{const v=r[k]==null||r[k]===''?'(blank)':String(r[k]);m[v]=(m[v]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
+function rcaDates(rows){
+  const out=[];const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-2);const st=new Date(t);st.setDate(t.getDate()-t.getDay());
+  for(let i=0;i<7;i++){const d=new Date(st);d.setDate(st.getDate()+i);out.push(dKey(d));}
+  rows.forEach(r=>{const d=String(r.pdd||'').slice(0,10);if(d&&!out.includes(d))out.push(d);});
+  return out.sort();
+}
+function rcaMatrix(rs,ds){
+  const C='FC Controllable/FC Non-Controllable',T=rs.length||1;
+  const row=(lbl,f,cls,pl)=>{const x=rs.filter(f);
+    return `<tr class="${cls}"><td class="lb" style="padding-left:${pl}px">${lbl}</td>${ds.map(d=>{const n=x.filter(r=>String(r.pdd||'').slice(0,10)===d).length;return `<td>${n||''}</td>`;}).join('')}<td><b>${x.length}</b></td><td>${(x.length/T*100).toFixed(1)}</td></tr>`;};
+  let h=`<table class="mx" style="width:100%"><tr><th style="text-align:left">Controllable / Remarks</th>${ds.map(d=>`<th>${d}</th>`).join('')}<th>Total</th><th>%</th></tr>`;
+  ['FC Controllable','FC Non-Controllable'].forEach(g=>{
+    if(!rs.some(r=>r[C]===g))return;
+    h+=row(esc(g),r=>r[C]===g,'grp',10);
+    rcaCnt(rs.filter(r=>r[C]===g),'Remarks').forEach(([rm])=>h+=row(esc(rm),r=>r[C]===g&&String(r.Remarks)===rm,'',28));
+  });
+  return h+row('Grand Total',()=>true,'gt',10)+'</table>';
+}
+
+// v2.0.9: DEA Deep Dive history - every run is merged, older weeks are kept
+function mergeRCA(old,neu){
+  if(!neu||!neu.rows)return old;
+  const day=r=>String(r.pdd||'').slice(0,10);
+  const newDays=new Set(neu.rows.map(day).filter(Boolean));
+  const keep=(old&&old.rows?old.rows:[]).filter(r=>!newDays.has(day(r)));   // a re-run of a date replaces that date
+  const fl=new Date(TODAY);fl.setDate(fl.getDate()-fl.getDay()-7*(CFG.RCA_KEEP_WEEKS-1));const floor=dKey(fl);
+  const seen=new Set(),rows=[...keep,...neu.rows].filter(r=>{const d=day(r);if(d&&d<floor)return false;const k=(r.tracking_id||'')+'|'+d+'|'+(r.parent_container_label||'');if(seen.has(k))return false;seen.add(k);return true;});
+  rows.sort((a,b)=>day(a)<day(b)?-1:day(a)>day(b)?1:0);
+  {const first={},F=['Remarks','FC Controllable/FC Non-Controllable','Missshort Lane'];rows.forEach(r=>{const k=String(r.tracking_id??'').replace(/\D/g,'');if(!k)return;if(!first[k])first[k]=r;else F.forEach(f=>r[f]=first[k][f]);});}   // v3.3.9: duplicate TID = original remarks
+  return {...neu,rows};
+}
+const rcaWkOf=d=>{const x=new Date(String(d||'').slice(0,10)+'T00:00:00');if(isNaN(x))return '';x.setDate(x.getDate()-x.getDay());return dKey(x);};
+function rcaSel(){   // v2.0.7: Week + Date filters for DEA Deep Dive
+  const rows=(S.rca&&S.rca.rows)||[], all=rcaDates(rows);
+  const wks=[...new Set(rows.map(r=>rcaWkOf(r.pdd)).filter(Boolean))].sort().reverse();
+  let wk=S.rcaWk||'ALL'; if(wk!=='ALL'&&!wks.includes(wk))wk='ALL';
+  const dates=wk==='ALL'?all:all.filter(d=>rcaWkOf(d)===wk);
+  let f=S.rcaPdd||'ALL'; if(f!=='ALL'&&!dates.includes(f))f='ALL';
+  const till=(()=>{const x=new Date(TODAY);x.setDate(x.getDate()-2);return dKey(x);})();   // v3.3.9: Deep Dive = up to D-2
+  const rs=rows.filter(r=>(!till||String(r.pdd||'').slice(0,10)<=till)&&(wk==='ALL'||rcaWkOf(r.pdd)===wk)&&(f==='ALL'||String(r.pdd||'').slice(0,10)===f));
+  return {rows,wk,wks,dates,f,rs,ds:f==='ALL'?dates:[f]};
+}
+function viewRCA(full){
+  const R=S.rca; if(!R||!R.rows||!R.rows.length)return emptyMsg('DEA Deep Dive')+(full?'<div style="text-align:center;margin-top:10px"><button class="btn o" id="rcaRun">Run DEA Deep Dive</button></div>':'');
+  const week=R.week||'', {wk,wks,dates,f,rs,ds}=rcaSel(), T=rs.length||1, wkT=wk!=='ALL'?wkLbl(wk):'Week '+week;
+  if(!full)return `<div id="rca-panel" style="background:none">${RCA_CSS}<div style="overflow:auto">${rcaMatrix(rs,ds)}</div></div>`;
+  const sum=(k,t)=>{const l=rcaCnt(rs,k);
+    return `<div class="cd"><h4><span>${esc(t)}</span><span style="font-weight:400;opacity:.8">Count · %</span></h4><table>${l.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="n">${c}</td><td class="p">${(c/T*100).toFixed(1)}</td></tr>`).join('')}<tr class="gt"><td>Total</td><td class="n">${rs.length}</td><td class="p">100</td></tr></table></div>`;};
+  const cols=RCA_COLS, opt=d=>`<option ${d===f?'selected':''}>${d}</option>`;
+  return `<div id="rca-panel" style="background:#fff;border:1px solid #e2e5e9;border-radius:8px;padding:0 0 14px;font:13px 'Amazon Ember',Calibri,Arial,sans-serif;color:#0f1111">${RCA_CSS}
+   <div class="hd"><b style="font-size:17px">DEA Deep Dive <span style="font-weight:400;font-size:12px;color:#545b64">${esc(wkT)}</span><span style="font-weight:600;font-size:12px;color:#c45500"> · Data till (D-2): ${esc((()=>{const x=new Date(TODAY);x.setDate(x.getDate()-2);return dKey(x);})())}</span></b>
+    <span style="display:flex;gap:8px;align-items:center">Week <select id="rca-wk"><option value="ALL">(All weeks)</option>${wks.map(k=>`<option value="${k}" ${k===wk?'selected':''}>${esc(wkLbl(k))}</option>`).join('')}</select>
+    Date <select id="rca-pdd"><option value="ALL">(All dates)</option>${dates.map(opt).join('')}</select>
+    <button id="rca-dlb" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export base file</button>
+    <button id="rca-dls" style="background:#ff9900;border:0;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Export summary</button>
+    <button id="rcaRun" style="background:#fff;border:1px solid #c6ccd3;padding:6px 12px;border-radius:6px;font-weight:700;cursor:pointer">Run Deep Dive</button></span></div>
+   <div class="sec">Pivot</div><div style="padding:0 16px;overflow:auto">${rcaMatrix(rs,ds)}</div>
+   <div class="sec">Summary — ${esc(wkT)} · Total miss ${rs.length}</div>
+   <div class="grid">${sum('Remarks','Remarks')}${sum('FC Controllable/FC Non-Controllable','Controllable')}${sum('Fluid/Non-Fluid','Fluid')}${sum('bucket','Bucket')}${sum('Missshort Lane','Missshort Lane')}${sum('ob_lane','Lane (ob_lane)')}</div>
+   <div class="sec" style="display:flex;align-items:center;gap:10px">RCA — <span id="rca-rn">${rs.length}</span> rows
+     <span style="font-size:12px;font-weight:600;margin-left:12px">PDD</span>
+     <select id="rca-pdd2" style="padding:4px 10px;border-radius:6px;border:1px solid #c5ccd3;font-weight:600"><option value="ALL">(All)</option>${ds.map(d=>`<option>${d}</option>`).join('')}</select></div>
+   <div style="margin:0 16px;overflow:auto;max-height:55vh;border-radius:10px;border:1px solid #e2e5e9"><table class="raw">
+     <tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>
+     <tr class="flt">${cols.map((c,i)=>`<th style="top:31px;background:#fafbfc;padding:3px 4px"><select data-i="${i}" style="width:100%;min-width:80px;font-size:11px;padding:2px;border-radius:4px;border:0"><option value="__ALL">(All)</option>${[...new Set(rs.map(r=>String(r[c]??'')))].sort().map(v=>`<option value="${esc(v)}">${esc(v||'(blank)')}</option>`).join('')}</select></th>`).join('')}</tr>
+     <tbody id="rca-rb"></tbody></table></div></div>`;
+}
+function rcaWire(){
+  const run=$('rcaRun'); if(run)run.onclick=()=>{if(window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA Deep Dive is running on Ripple. Results will appear here when it finishes.',6000);return;}doRefresh('rca');};
+  const p=document.getElementById('rca-panel'); if(!p||!S.rca||!$('rca-pdd'))return;
+  const week=S.rca.week||'', cols=RCA_COLS, {rows,f,rs,ds}=rcaSel();
+  $('rca-pdd').onchange=e=>{S.rcaPdd=e.target.value;render();};
+  if($('rca-wk'))$('rca-wk').onchange=e=>{S.rcaWk=e.target.value;S.rcaPdd='ALL';render();};
+  const rb=$('rca-rb'), s2=$('rca-pdd2'), fsel=[...p.querySelectorAll('tr.flt select')];
+  const drawRows=()=>{const v=s2.value;const act=fsel.filter(x=>x.value!=='__ALL').map(x=>[cols[+x.dataset.i],x.value]);
+    const rr=rs.filter(r=>(v==='ALL'||String(r.pdd||'').slice(0,10)===v)&&act.every(([c,val])=>String(r[c]??'')===val));
+    fsel.forEach(x=>x.style.background=x.value!=='__ALL'?'#ffd480':'#fff');
+    $('rca-rn').textContent=rr.length; rb.innerHTML=rr.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')}</tr>`).join('');};
+  s2.onchange=drawRows; fsel.forEach(x=>x.onchange=drawRows); drawRows();
+  $('rca-dlb').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rs,{header:cols}),'RCA');XLSX.writeFile(wb,`DEA_Deep_Dive_Base_${week}.xlsx`);};
+  $('rca-dls').onclick=()=>{
+    const days=ds, C='FC Controllable/FC Non-Controllable', T=rs.length||1;
+    const line=(lbl,x)=>[lbl,...days.map(d=>x.filter(r=>String(r.pdd||'').slice(0,10)===d).length||''),x.length,+(x.length/T*100).toFixed(1)];
+    const PV=[[`DEA Deep Dive — Week ${week}`],[],['Controllable / Remarks',...days,'Total','%']];
+    ['FC Controllable','FC Non-Controllable'].forEach(g=>{const gr=rs.filter(r=>r[C]===g);if(!gr.length)return;PV.push(line(g,gr));rcaCnt(gr,'Remarks').forEach(([rm])=>PV.push(line('    '+rm,gr.filter(r=>String(r.Remarks)===rm))));});
+    PV.push(line('Grand Total',rs));
+    const SM=[[`DEA Deep Dive Summary — Week ${week}`],['Total miss',rs.length],[]];
+    [['Remarks','Remarks'],['Controllable',C],['Fluid','Fluid/Non-Fluid'],['Bucket','bucket'],['Missshort Lane','Missshort Lane'],['Lane (ob_lane)','ob_lane']].forEach(([t,k])=>{SM.push([t,'Count','%']);rcaCnt(rs,k).forEach(([v,n])=>SM.push([v,n,+(n/T*100).toFixed(1)]));SM.push(['Total',rs.length,100],[]);});
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(PV),'Pivot');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(SM),'Summary');XLSX.writeFile(wb,`DEA_Deep_Dive_Summary_${week}.xlsx`);};
+}
+
+function render(){
+  const fill=(id,key,list,allLbl)=>{const el=$(id);if(!el)return;const cur=S.nodes[key];
+    el.innerHTML=(allLbl?`<option value="ALL">${allLbl}</option>`:'')+list.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+    if(list.includes(cur))el.value=cur;else if(allLbl)el.value='ALL';};
+  const fcL=[...new Set([...(S.dea?S.dea.nodes:[]),...(S.fl?S.fl.rows.map(r=>r.node):[])])].filter(n=>n&&n!=='ALL'&&!String(n).startsWith('▣')).sort();
+  fill('nFC','dea',fcL.length?fcL:[CFG.DEFAULT_NODE.dea],'All Nodes');   // FC = DEA + Fluid
+  fill('nSC','cpt',S.cpt?S.cpt.nodes:[CFG.DEFAULT_NODE.cpt],'All Nodes');   // SC = Dock CPT
+  const ts=Object.entries(S.ts).map(([k,v])=>`${k.toUpperCase()}: ${new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`).join(' · ');
+  const _last=Math.max(0,...Object.values(S.ts||{}).map(Number).filter(x=>!isNaN(x)));const _age=_last?Math.round((Date.now()-_last)/60000):null;
+  $('sub').textContent=(_age!=null?(_age<1?'Updated just now':_age<60?_age+' min ago':Math.round(_age/60)+' hr ago')+(_age>STALE_MIN?' (stale) · ':' · '):'')+(ts?'Updated — '+ts:'DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance')+(S.src?` (${S.src})`:'');
+  $('fDEA').className=S.dea?'ok':''; $('fCPT').className=S.cpt?'ok':''; $('fFL').className=S.fl?'ok':''; if($('fRCA'))$('fRCA').className=S.rca?'ok':'';
+  try{$('view').innerHTML={ov:viewOV,dea:()=>viewDEA(true),rca:()=>viewRCA(true),cpt:()=>viewCPT(true),fl:()=>viewFL(true)}[S.tab]();}
+  catch(e){console.error(e);$('view').innerHTML=`<div class="empty">Error: ${esc(e.message)}</div>`;}
+  try{rcaWire();}catch(e){}
+  try{renderPanel();}catch(e){console.error(e);}
+  {const b=$('refresh');if(b&&!b.disabled)b.textContent=rLbl();}
+  const dnw=$('deaNwF'); if(dnw)dnw.onchange=e=>{S.deaNwF=e.target.value;LS.set('rd-dea-nwf',S.deaNwF);render();};
+  const flf=$('flNwF'); if(flf)flf.onchange=e=>{S.flNwF=e.target.value;LS.set('rd-fl-nwf',S.flNwF);render();};
+  const nwf=$('cptNwF'); if(nwf)nwf.onchange=e=>{S.cptNwF=e.target.value;LS.set('rd-cpt-nwf',S.cptNwF);render();};
+  const obR=$('obR'); if(obR)obR.onclick=()=>{const nd=S.nodes.cpt; if(S.ob)delete S.ob[nd]; save(); askOB(nd,true); toast('Reloading inbound volume for '+nd+'…',5000); render();};
+}
+
+// ================= Upload =================
+async function readFile(f){
+  const buf=await f.arrayBuffer(), h=new Uint8Array(buf.slice(0,2));
+  if(h[0]===0x50&&h[1]===0x4B||/\.xlsx?$/i.test(f.name)){
+    const wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true,dense:true});
+    return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})}));
+  }
+  return [{name:'csv',rows:parseCSV(new TextDecoder().decode(buf))}];
+}
+function detect(sheets){
+  for(const s of sheets){const H=(s.rows[0]||[]).map(x=>norm(x));
+    if(H.includes('remarks')&&H.includes('missshortlane')){const hd=s.rows[0];return{type:'rca',rows:s.rows.slice(1).map(r=>Object.fromEntries(hd.map((k,i)=>[k,r[i] instanceof Date?dKey(r[i]):r[i]])))};}
+    if(H.includes('postslammissedunits'))return{type:'dea',rows:s.rows};
+    if(H.includes('cptdate')&&H.includes('cptday'))return{type:'cpt',rows:s.rows};}
+  const txt=sheets.map(s=>s.rows.slice(0,200).map(r=>r.join(' ')).join(' ')).join(' ');
+  if(/fluid/i.test(txt))return{type:'fl',sheets:sheets.map(s=>s.rows.map(r=>r.map(c=>c instanceof Date?dKey(c):c)))};
+  return null;
+}
+async function handleFiles(list){
+  const cptRows=[];let n=0;
+  for(const f of list){
+    try{const d=detect(await readFile(f));
+      if(!d){toast(`"${f.name}": file type not recognised`);continue;}
+      if(d.type==='dea'){S.dea=parseDEA(d.rows);S.ts.dea=Date.now();n++;}
+      if(d.type==='rca'){S.rca=mergeRCA(S.rca,{rows:d.rows,week:(d.rows[0]||{}).week||'',t:Date.now()});S.ts.rca=Date.now();n++;}
+      if(d.type==='cpt'){cptRows.length?cptRows.push(...d.rows.slice(1)):cptRows.push(...d.rows);}
+      if(d.type==='fl'){S.fl=parseFluid(d.sheets);S.ts.fl=Date.now();n++;}
+    }catch(e){console.error(e);toast(f.name+': '+e.message,6000);}
+  }
+  if(cptRows.length){try{S.cpt=parseCPT(cptRows);S.ts.cpt=Date.now();n++;}catch(e){toast(e.message,6000);}}
+  S.src='upload'; save(); render(); if(n)toast(`${n} report(s) loaded`);
+}
+// ================= Ripple Collector bridge =================
+// The userscript posts "rd-data" to this page (window.postMessage)
+window.addEventListener('message',ev=>{
+  const m=ev.data; if(!m||typeof m!=='object')return;
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.15 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
+  if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
+  if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
+  if(m.type==='rd-data'&&m.data){
+    const x=m.data;let ok=[];
+    try{if(x.dea){S.dea=parseDEA(x.dea);S.dea.till=x.deaTill||'';S.ts.dea=x.ts.dea;ok.push('DEA');}}catch(e){toast('DEA: '+e.message,6000);}
+    try{if(x.cpt){S.cpt=parseCPT(x.cpt);S.ts.cpt=x.ts.cpt;ok.push('CPT');}}catch(e){toast('CPT: '+e.message,6000);}
+    try{if(x.fl){S.fl=parseFluid(x.fl);S.ts.fl=x.ts.fl;ok.push('Fluid');}}catch(e){toast('Fluid: '+e.message,6000);}
+    try{if(x.rca&&x.rca.rows){x.rca.rows.forEach(r=>{if(/^seal switch/i.test(String(r.Remarks||'')))r.Remarks=String(r.Remarks).replace(/\s*\(\s*movement failed user nahi mila\s*\)\s*$/i,'');});S.rca=mergeRCA(S.rca,x.rca);S.ts.rca=x.rca.t||Date.now();ok.push('RCA');}}catch(e){toast('RCA: '+e.message,6000);}
+    S.src='Ripple live'; if(window._obWant&&!m.silent){window._obWant=false;window._obGo=true;obAsked='';} save(); render();
+    $('refresh').textContent=rLbl();
+    if(ok.length)setStatus('ok',`Done · ${S.nodes.cpt&&S.nodes.cpt!=='ALL'?S.nodes.cpt+' · ':''}${ok.join(', ')} updated`,'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));$('refresh').disabled=false;
+    if(ok.length&&!m.silent)toast('Updated: '+ok.join(', '));
+  }
+});
+const TABREP={dea:'dea',cpt:'cpt',fl:'fl',rca:'rca'}, REPNAME={dea:'DEA Miss Analysis',cpt:'Dock CPT',fl:'Fluid Compliance',rca:'DEA Deep Dive'};
+
+// v3.2.0: one small popup window on top of the dashboard for FCLM / Tantei / Mercury / Ripple pages (closes itself)
+function rdWorker(){
+  if(window.parent!==window)return null;
+  try{let w=window.__rdWorker;if(w&&!w.closed)return w;
+    const Wd=460,Ht=340,L=(screen.availLeft||0)+screen.availWidth-Wd-24,T=(screen.availTop||0)+screen.availHeight-Ht-70;
+    w=window.open('about:blank','rd-worker',`popup=yes,width=${Wd},height=${Ht},left=${L},top=${T}`);
+    if(w){try{w.document.title='Ripple Dashboard · working';w.document.body.style.cssText='margin:0;font:14px Arial;background:#232f3e;color:#fff';w.document.body.innerHTML='<div style="padding:22px"><b style="color:#ff9900">Ripple Dashboard</b><br><br>Loading FCLM / Tantei / Ripple pages here.<br>This small window closes by itself - keep working on the dashboard.</div>';}catch(e){}window.__rdWorker=w;}
+    return w;}catch(e){return null;}
+}
+function doRefresh(only){
+  rdWorker();
+  clearInterval(window._ddW); if(only==='rca'){window._ddW=setInterval(()=>{const b=$('refresh');if(!b||!b.disabled){clearInterval(window._ddW);return;}
+    if(Date.now()-(window._lastMsg||0)>240000){clearInterval(window._ddW);b.disabled=false;b.textContent=rLbl();setStatus('err','DEA Deep Dive stopped: no progress for 4 minutes','Open mercury.amazon.com once and sign in (Midway), then click Run Deep Dive again.');}},15000);}   // v3.2.3   // only = 'dea' | 'cpt' | 'fl' | null (all reports)
+  if(!$('conn').classList.contains('ok')){toast('Data collector not detected. Enable the Ripple Dashboard userscript in Tampermonkey, or use Upload.',7000);return;}
+  window._lastMsg=Date.now();window._only=only||null;
+  setStatus('run',only?`Refreshing ${REPNAME[only]}`:'Refreshing all reports','Please keep this page open.');
+  const b=$('refresh');b.disabled=true;b.textContent='Refreshing…';
+  window._mwAsked=false;
+  const pop=null;   // v3.0: Deep Dive runs inside the script, no popup window
+  const msg={type:'rd-refresh',only:only||null,popup:!!pop};
+  window.postMessage(msg,'*'); if(window.parent!==window)window.parent.postMessage(msg,'*');
+}
+$('refresh').onclick=()=>{
+  if(S.tab==='rca'&&window.parent!==window){window.parent.postMessage({type:'rd-rca-run'},'*');toast('DEA Deep Dive is running on Ripple. Results will appear here when it finishes.',6000);return;}
+  const only=TABREP[S.tab]||null; if(!only||only==='cpt')window._obWant=true;   // FCLM only on manual Refresh
+  doRefresh(only);
+};
+
+// ================= Control panel (site / week) =================
+S.selWeek=null;
+const rLbl=()=>'Refresh data from Ripple';   // fixed label; refresh still applies to the open tab only
+setInterval(()=>{const b=$('refresh');if(b&&b.disabled&&window._lastMsg&&Date.now()-window._lastMsg>(window._only==='rca'?12:6)*60000){b.textContent=rLbl();b.disabled=false;setStatus('err','No response from Ripple for 6 minutes','Click Refresh to try again. Keep Ripple signed in (Midway).');}},30000);   // never stay stuck
+
+// ================= Midway sign-in popup (v2.0.7) =================
+const MW_URL={ripple:CFG.RIPPLE_URL+'/?rdmw=1',fclm:CFG.FCLM_URL+'/?rdk=midway'};
+let _mwPop=null,_mwIv=null,_mwKind='';
+function hideMidway(){const b=$('mwBox');if(b)b.remove();clearInterval(_mwIv);}
+function midwayDone(){
+  const k=_mwKind;clearInterval(_mwIv);try{_mwPop&&!_mwPop.closed&&_mwPop.close();}catch(e){}_mwPop=null;hideMidway();
+  toast('Midway connected. Retrying…',4000);
+  if(k==='fclm'){const nd=S.nodes.cpt;if(nd&&nd!=='ALL'){obAsked='';askOB(nd,true);}}else doRefresh(window._only||null);
+}
+function showMidway(kind,msg){
+  _mwKind=kind==='fclm'?'fclm':'ripple'; if($('mwBox'))return;
+  const nm=_mwKind==='fclm'?'FCLM':'Ripple', d=document.createElement('div'); d.id='mwBox';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center';
+  d.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:430px;width:92%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+    <div style="font-size:18px;font-weight:800;color:#232f3e;margin-bottom:6px">Midway sign-in required</div>
+    <div style="font-size:13.5px;color:#444;line-height:1.55">${esc(msg||nm+' needs a Midway sign-in.')}<br>Click <b>Connect Midway</b>, sign in in the small window, and it closes by itself. The refresh then runs again.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn" id="mwX">Later</button><button class="btn o" id="mwGo">Connect Midway</button></div></div>`;
+  document.body.appendChild(d);
+  $('mwX').onclick=hideMidway;
+  $('mwGo').onclick=()=>{const w=520,hh=680;
+    _mwPop=window.open(MW_URL[_mwKind],'rd-midway',`popup=yes,width=${w},height=${hh},left=${Math.max(0,(screen.availWidth-w)/2)},top=${Math.max(0,(screen.availHeight-hh)/2)}`);
+    if(!_mwPop){toast('Popup blocked. Allow popups for this page and try again.',7000);return;}
+    $('mwGo').textContent='Waiting for sign-in…';$('mwGo').disabled=true;
+    clearInterval(_mwIv);_mwIv=setInterval(()=>{if(_mwPop&&_mwPop.closed)midwayDone();},1000);};
+}
+const isLogin=t=>/Midway sign-in required|FCLM sign-in required/i.test(String(t||''));   // v3.3.14: only real sign-in signals
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
+  if(m.type==='rd-midway-ok'&&$('mwBox'))midwayDone();
+  if(m.type==='rd-error'&&isLogin(m.text))showMidway(/fclm/i.test(m.text)?'fclm':'ripple');
+  if(m.type==='rd-fclm-data'&&m.err&&isLogin(m.err))showMidway('fclm');
+});
+
+// ================= My Site & Troubleshoot (v3.1.0) =================
+// Every user sets their own FC + SC once. Dropdowns, FCLM inbound and DEA Deep Dive all use it.
+const MYS={get:()=>{try{return JSON.parse(LS.get('rd-site')||'null');}catch(e){return null;}}};
+function applySite(st,first){
+  if(!st)return; CFG.DEFAULT_NODE={dea:st.fc,fl:st.fc,cpt:st.sc};
+  if(first||!S.nodes.dea||S.nodes.dea==='ALL')S.nodes.dea=st.fc; S.nodes.fl=st.fc; if(first||!S.nodes.cpt||S.nodes.cpt==='ALL')S.nodes.cpt=st.sc;
+  S.deaNwF='';LS.set('rd-dea-nwf','');LS.set('rd-nodes',JSON.stringify(S.nodes));
+}
+const postSite=()=>{const st=MYS.get();if(!st)return;const m={type:'rd-site',fc:st.fc,sc:st.sc};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');};
+window._diag={};
+function siteModal(){
+  if($('siteBox'))return; const st=MYS.get()||{fc:'',sc:''};
+  const fcL=[...new Set([...(S.dea?S.dea.nodes:[]),...(S.fl?S.fl.rows.map(r=>r.node):[])])].filter(n=>n&&n!=='ALL'&&n!=='INFC'&&!String(n).startsWith('▣')).sort();
+  const scL=S.cpt?[...S.cpt.nodes].sort():[];
+  const obN=st.sc&&S.ob&&S.ob[st.sc]?Object.keys(S.ob[st.sc]).length:0;
+  const ok=v=>v?'<b style="color:#0a6b4f">✔</b>':'<b style="color:#b3261e">✖</b>';
+  const dg=window._diag||{}, dm=dg.direct||{};
+  const d=document.createElement('div');d.id='siteBox';
+  d.style.cssText='position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center';
+  d.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:520px;width:94%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-size:13.5px;max-height:92vh;overflow:auto">
+   <div style="font-size:18px;font-weight:800;color:#232f3e">My Site</div>
+   <div style="color:#545b64;margin:4px 0 14px">Enter your own site once. DEA / Fluid use the FC, Dock CPT, FCLM inbound and DEA Deep Dive use the SC.</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <label class="fld">FC (DEA · Fluid)<input id="sFC" list="sFCl" value="${esc(st.fc||'')}" placeholder="e.g. DEL5" style="text-transform:uppercase;padding:8px;border:1px solid #c6ccd3;border-radius:6px;font-weight:700"></label>
+    <label class="fld">SC (Dock CPT · FCLM · Deep Dive)<input id="sSC" list="sSCl" value="${esc(st.sc||'')}" placeholder="e.g. GURX" style="text-transform:uppercase;padding:8px;border:1px solid #c6ccd3;border-radius:6px;font-weight:700"></label>
+   </div>
+   <datalist id="sFCl">${fcL.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="sSCl">${scL.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+   <div style="font-size:15px;font-weight:800;color:#232f3e;margin:18px 0 6px">Troubleshoot</div>
+   <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+    <tr><td>${ok($('conn').classList.contains('ok'))}</td><td>Ripple Dashboard script running in Tampermonkey</td></tr>
+    <tr><td>${ok(dm.cpt&&dm.fl&&dm.dea)}</td><td>Direct mode (no Ripple tab): CPT ${ok(dm.cpt)} · Fluid ${ok(dm.fl)} · DEA ${ok(dm.dea)} · Deep Dive ${ok(dm.rca)}<br><span style="color:#545b64">✖ = learns on the next Refresh (one Ripple tab opens once)</span></td></tr>
+    <tr><td>${ok(S.dea&&S.cpt&&S.fl)}</td><td>Data loaded: DEA ${ok(S.dea)} · CPT ${ok(S.cpt)} · Fluid ${ok(S.fl)} · Deep Dive ${ok(S.rca)}</td></tr>
+    <tr><td>${ok(obN)}</td><td>FCLM inbound for ${esc(st.sc||'your SC')}: ${obN} day(s) saved${S.obErr?` · <span style="color:#b3261e">${esc(S.obErr)}</span>`:''}</td></tr>
+    <tr><td>${ok(!dg.frameBad)}</td><td>Hidden frame allowed${dg.frameBad?' (Midway blocks it - background tabs are used, this is OK)':''}</td></tr>
+   </table>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="tMw">Open Midway sign-in</button><button class="btn" id="tDir">Reset direct mode</button><button class="btn" id="tClr">Clear saved data</button></div>
+   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">${MYS.get()?'<button class="btn" id="sX">Close</button>':''}<button class="btn o" id="sOK">Save &amp; load my site</button></div></div>`;
+  document.body.appendChild(d);
+  if($('sX'))$('sX').onclick=()=>d.remove();
+  $('tMw').onclick=()=>{d.remove();showMidway('ripple','Sign in to Midway once.');};
+  $('tDir').onclick=()=>{const m={type:'rd-diag',reset:true};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');toast('Direct mode reset. Next Refresh learns it again.',5000);d.remove();};
+  $('tClr').onclick=()=>{if(!confirm('Clear all saved dashboard data on this computer?'))return;['rd-model','rd-nodes'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});location.reload();};
+  $('sOK').onclick=()=>{
+    const fc=$('sFC').value.trim().toUpperCase(), sc=$('sSC').value.trim().toUpperCase();
+    if(!/^[A-Z0-9]{3,6}$/.test(fc)||!/^[A-Z0-9]{3,6}$/.test(sc)){toast('Enter a valid FC and SC code (e.g. DEL5, GURX)',5000);return;}
+    const old=MYS.get(); LS.set('rd-site',JSON.stringify({fc,sc,t:Date.now()})); applySite({fc,sc},true); postSite(); d.remove(); render();
+    const newSC=!old||old.sc!==sc, have=S.ob&&S.ob[sc]&&Object.keys(S.ob[sc]).length;
+    if(!S.dea||!S.cpt||!S.fl){toast(`Site saved: ${fc} / ${sc}. Loading all reports…`,5000);window._obWant=true;doRefresh(null);}
+    else if(newSC||!have){obAsked='';askOB(sc,true);toast(`Site saved: ${fc} / ${sc}. Loading the full FCLM inbound for ${sc}…`,6000);}   // new site -> all days from FCLM
+    else toast(`Site saved: ${fc} / ${sc}`,4000);
+  };
+}
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
+  if(m.type==='rd-hello'){postSite();const q={type:'rd-diag'};window.postMessage(q,'*');if(window.parent!==window)window.parent.postMessage(q,'*');}
+  if(m.type==='rd-diag-res'){window._diag=m;}
+  if(m.type==='rd-beat-alive'){window._alive=Date.now();window._sver=m.ver;}
+  if(m.type==='rd-beat'){window._alive=Date.now();window._sver=m.ver;window._beat=m;}
+});
+function drawBeat(){const el=$('beat');if(!el)return;const a=window._alive||0,b=window._beat,run=$('refresh')&&$('refresh').disabled;
+  if(!a||Date.now()-a>15000){el.style.background='#fdecea';el.style.color='#b3261e';el.textContent='🔴 Script not running - turn on "Ripple Dashboard" in Tampermonkey and reload (Ctrl+F5)';return;}
+  const age=b?Math.round((Date.now()-b.at)/1000):null, host=b?String(b.h||'').replace(/\.amazon\.(com|dev)$|^www\./,'').replace('ripple.in-analytics.fc','ripple'):'';
+  if(run&&b&&age<30){el.style.background='#e6f4ee';el.style.color='#0a6b4f';el.textContent=`🟢 Script v${window._sver} working · ${host} · ${b.t} · ${age}s ago`;}
+  else if(run){el.style.background='#fff6e5';el.style.color='#8a5300';el.textContent=`🟠 Script v${window._sver} running, no new step for ${age==null?'-':age}s${b?' · last: '+host+' · '+b.t:''}`;}
+  else{const st=$('stbox'),ok=st&&/complete|ready|done/i.test(st.textContent),bad=st&&/issue|fail|stopped/i.test(st.textContent);   // v3.3.10: idle = show only the result, not the old step text
+    el.style.background=bad?'#fdecea':'#e6f4ee';el.style.color=bad?'#b3261e':'#0a6b4f';
+    el.textContent=`${bad?'⚠️':'✅'} Script v${window._sver} connected · ${bad?'last run had an issue (see above)':ok?'last run finished - nothing running now':'ready - click Refresh'}`;}}
+setInterval(drawBeat,1000);
+
+// ================= Mercury fallback: copy IDs -> run Mercury yourself -> upload the result (v3.3.15) =================
+function mercPanel(ids){
+  if($('mercBox'))$('mercBox').remove(); const sc=(MYS.get()||{}).sc||S.nodes.cpt||'GURX';
+  const d=document.createElement('div');d.id='mercBox';
+  d.style.cssText='margin-top:8px;padding:12px 14px;border-radius:8px;background:#fff6e5;border-left:4px solid #ff9900;font-size:13.5px;line-height:1.6';
+  d.innerHTML=`<b>Mercury is not answering.</b> Finish the Deep Dive with a Mercury file (about 1 minute):<br>
+   1. <button class="btn" id="mcCopy">Copy ${ids.length} tracking IDs</button>
+   2. <a href="https://mercury.amazon.com/apps/oblt/outboundLookup/trackingEventLookup?region=eu" target="_blank" rel="noopener">Open Mercury</a>, paste, choose <b>EU</b>, <b>Submit Query</b>, then <b>Download results</b>.
+   3. <button class="btn o" id="mcUp">Upload Mercury result</button><input type="file" id="mcFile" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
+   <div id="mcMsg" style="color:#545b64;font-size:12px"></div>`;
+  $('stbox').after(d);
+  $('mcCopy').onclick=async()=>{const t=ids.join('\n');try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}toast(ids.length+' IDs copied',3000);};
+  $('mcUp').onclick=()=>$('mcFile').click();
+  $('mcFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',raw:true});let map={},rowsN=0,hit=0;
+      wb.SheetNames.forEach(n=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});if(!rows.length)return;
+        const H=rows[0].map(h=>String(h).trim().toLowerCase().replace(/[\s-]+/g,'_').replace(/([a-z])([A-Z])/g,'$1_$2'));
+        const iT=H.findIndex(h=>/tracking/.test(h)),iE=H.indexOf('status_event'),iN=H.indexOf('status_node_id'),iG=H.indexOf('node_id');
+        if(iT<0||iE<0||iN<0)return;
+        rows.slice(1).forEach(r=>{rowsN++;if(String(r[iE]).trim().toUpperCase()!=='EVENT_414')return;if(iG>=0&&String(r[iG]).trim()&&String(r[iG]).trim().toUpperCase()!==sc.toUpperCase())return;
+          const id=String(r[iT]).replace(/\.0+$/,'').replace(/\D/g,'');if(id&&!map[id]){map[id]=String(r[iN]).trim().toUpperCase();hit++;}});});
+      if(!rowsN){$('mcMsg').textContent='This file has no tracking_id / status_event / status_node_id columns. Use Mercury "Download results".';return;}
+      const m={type:'rd-merc-file',map};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');
+      $('mcMsg').textContent=`File read: ${rowsN} rows, ${hit} IDs with EVENT_414 at ${sc}. Deep Dive continues…`;toast('Mercury file loaded - Deep Dive continues',4000);
+    }catch(err){$('mcMsg').textContent='Could not read the file: '+err.message;}};
+}
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;
+  if(m.type==='rd-merc-ask'&&m.ids&&m.ids.length)mercPanel(m.ids);
+  if(m.type==='rd-merc-ask-off'&&$('mercBox'))setTimeout(()=>$('mercBox')&&$('mercBox').remove(),3000);
+});
+let _inbT=null;
+function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
+  let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
+  clearTimeout(_inbT);
+  if(on){n.textContent='Loading inbound volume from FCLM in the background. DPMO fills in as it arrives.';_inbT=setTimeout(()=>inbNote(false,''),180000);}
+  else n.textContent=err?'Inbound volume: '+errLabel(err):'';
+  const b=$('refresh'); if(b&&b.disabled&&/inbound/i.test(b.textContent)){b.disabled=false;b.textContent=rLbl();}
+}
+function setStatus(cls,main,sub){const b=$('stbox');if(!b)return;b.className='stbox '+(cls||'');b.innerHTML=esc(main)+(sub?`<small>${esc(sub)}</small>`:'');}
+const tabKey=()=>S.tab==='cpt'?'cpt':S.tab==='fl'?'fl':'dea';   // DEA Miss + DEA RCA share the DEA node
+function siteList(){const k=tabKey();let L=k==='dea'?(S.dea?S.dea.nodes:[]):k==='cpt'?(S.cpt?S.cpt.nodes:[]):(S.fl?S.fl.rows.map(r=>r.node):[]);
+  L=[...new Set(L)].sort();if(!L.length)L=[CFG.DEFAULT_NODE[k]];return L;}
+const wkNo=d=>{const j=new Date(d.getFullYear(),0,1);const doy=Math.round((d-j)/864e5);return Math.floor((doy+j.getDay())/7)+1;};
+const mkW=k=>{const s=new Date(k+'T00:00:00'),days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(d);}return{s,e:days[6],days};};
+const wkLbl=k=>{const w=mkW(k);return `Wk ${wkNo(w.s)} · ${dLbl(w.s)} – ${dLbl(w.e)}`;};
+function weekList(){   // Sundays from the earliest data date to the current week (max 12)
+  let min='';const tk=d=>{if(d&&(!min||d<min))min=d;};
+  if(S.dea)Object.values(S.dea.agg).forEach(o=>Object.keys(o).forEach(tk));
+  if(S.cpt)Object.values(S.cpt.c).forEach(o=>Object.keys(o).forEach(tk));
+  if(S.fl)S.fl.dates.forEach(tk);
+  const cur=new Date(TODAY);cur.setDate(cur.getDate()-cur.getDay());
+  let st=min?new Date(min+'T00:00:00'):new Date(cur);st.setDate(st.getDate()-st.getDay());
+  const out=[];for(let d=new Date(cur);d>=st&&out.length<12;d.setDate(d.getDate()-7))out.push(dKey(d));
+  return out;
+}
+function renderPanel(){
+  const cs=$('cSite');if(!cs)return;const tk=tabKey(),L=siteList(),allOk=tk!=='fl';
+  let cur=S.nodes[tk];if(!(cur==='ALL'&&allOk)&&!L.includes(cur))cur=L.includes(CFG.DEFAULT_NODE[tk])?CFG.DEFAULT_NODE[tk]:L[0];
+  cs.innerHTML=(allOk?`<option value="ALL" ${cur==='ALL'?'selected':''}>All nodes</option>`:'')+L.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+  const WL=weekList();if(S.selWeek&&!WL.includes(S.selWeek))S.selWeek=null;
+  $('cWeek').innerHTML=`<option value="">Previous vs current week (default)</option>`+WL.map((k,i)=>`<option value="${k}" ${k===S.selWeek?'selected':''}>${esc(wkLbl(k))}${i===0?' (current)':''}</option>`).join('');
+  $('cWkClr').classList.toggle('hide',!S.selWeek);
+  const Wk=weeks();
+  $('cInfo').innerHTML=S.selWeek?`<b>Showing:</b> ${esc(cur||'')} · ${esc(wkLbl(S.selWeek))} compared with the week before`:`<b>Showing:</b> ${esc(cur||'')} · Previous week vs current week`;
+  weekSummary(cur,Wk);weekTable(cur,WL);
+  $('cInfo').innerHTML+=` · <b>${esc(REPNAME[S.tab]||'')}</b>`;
+}
+function weekSummary(site,Wk){
+  const D0=(S.tab==='dea'||S.tab==='rca')?D0:null, C0=S.tab==='cpt'?C0:null, F0=S.tab==='fl'?F0:null;   // current tab only
+  const box=$('daysum');if(!box)return;const [P,C]=Wk,out=[];
+  const card=(l,v,cls,d,pw)=>`<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div><div class="pw">${pw}</div></div>`;
+  const tag=C.n==='Selected Week'?'selected week':'current week';
+  if(D0){const nd=D0.agg[site]?site:'ALL',c=bpsOf(deaWeek(D0,nd,C,'All')),p=bpsOf(deaWeek(D0,nd,P,'All'));
+    out.push(card(`DEA miss · ${tag}`,`${fB(c)} <small>bps</small>`,c==null?'':c>CFG.DEA_RED_BPS?'bad':'good',delta(c,p,' bps'),`Previous week: <b>${fB(p)} bps</b> · Goal ≤ ${CFG.DEA_RED_BPS}`));}
+  if(C0){const nd=C0.c[site]?site:'ALL',c=cptW(C0,nd,C,'Total'),p=cptW(C0,nd,P,'Total'),cd=dpmo(c,obW(nd,C)),pd=dpmo(p,obW(nd,P));
+    out.push(card(`Dock CPT misses · ${tag}`,fN(c),c>p?'bad':'good',deltaPct(c,p),`Previous week: <b>${fN(p)}</b>`));
+    out.push(card(`Dock CPT DPMO · ${tag}`,fN(cd),cd==null?'':cd<=CFG.CPT_DPMO_GOAL?'good':'bad',cd!=null&&pd!=null?delta(cd,pd,'',0):'',`Previous week: <b>${fN(pd)}</b> · Goal ≤ ${CFG.CPT_DPMO_GOAL}`));}
+  if(F0){const R=F0.rows.find(r=>r.node===site)||flRow();if(R)[['f','Non fluid in fluid'],['n','Fluid in non fluid']].forEach(([k,l])=>{const c=flWeek(R,k,C),p=flWeek(R,k,P);
+    out.push(card(`${l} · ${tag}`,fP(c),c==null?'':c>CFG.FLUID_GOAL_PCT?'bad':'good',delta(c,p,'%',2),`Previous week: <b>${fP(p)}</b> · Goal ≤ ${CFG.FLUID_GOAL_PCT}% · ${esc(R.node)}`));});}
+  box.innerHTML=out.length?`<div class="kpis">${out.join('')}</div>`:'';
+}
+function weekTable(site,WL){
+  const D0=(S.tab==='dea'||S.tab==='rca')?D0:null, C0=S.tab==='cpt'?C0:null, F0=S.tab==='fl'?F0:null;   // current tab only
+  const box=$('wktbl');if(!box)return;if(!WL.length||(!D0&&!C0&&!F0)){box.innerHTML='';return;}
+  const dn=D0&&(D0.agg[site]?site:'ALL'),cn=C0&&(C0.c[site]?site:'ALL'),R=F0&&(F0.rows.find(r=>r.node===site)||flRow());
+  let t=`<div class="cap">Weekly performance · ${esc(site||'')}</div><div class="wrap"><table><tr><th style="text-align:left">Week</th>${D0?'<th>DEA bps</th>':''}${C0?'<th>CPT misses</th><th>Inbound</th><th>DPMO</th>':''}${R?'<th>Non fluid in fluid</th><th>Fluid in non fluid</th>':''}</tr>`;
+  WL.forEach((k,i)=>{const w=mkW(k);t+=`<tr class="pick ${k===S.selWeek?'sel':''}" data-k="${k}" title="Show this week"><td class="lbl">${esc(wkLbl(k))}${i===0?' <span class="legend">(current)</span>':''}</td>`;
+    if(D0){const b=bpsOf(deaWeek(D0,dn,w,'All'));t+=`<td class="${bCls(b)}">${fB(b)}</td>`;}
+    if(C0){const m=cptW(C0,cn,w,'Total'),v=obW(cn,w),d=dpmo(m,v);t+=`<td>${fN(m)}</td><td>${fN(v)}</td><td class="${dCls(d)}">${fN(d)}</td>`;}
+    if(R)['f','n'].forEach(x=>{const v=flWeek(R,x,w);t+=`<td class="${pCls(v)}">${fP(v)}</td>`;});
+    t+='</tr>';});
+  box.innerHTML=t+'</table></div><div class="legend" style="margin-top:6px">Click a week to view it. DPMO appears once inbound volume for that week has loaded.</div>';
+  box.querySelectorAll('tr.pick').forEach(r=>r.onclick=()=>selWeek(r.dataset.k===S.selWeek?null:r.dataset.k));
+}
+function selWeek(k){S.selWeek=k||null;TT.day='';TT.lim=200;obAsked='';render();}
+$('cSite').onchange=e=>setNode(tabKey(),e.target.value);   // changes only the open tab's node
+$('cWeek').onchange=e=>selWeek(e.target.value);
+$('cWkClr').onclick=()=>selWeek(null);
+
+// ================= Excel export =================
+$('xls').onclick=()=>{
+  const wb=XLSX.utils.book_new();
+  if(S.dea){const D=S.dea,W=weeks(D.maxD),T=[...D.types,'All'];const a=[['Node',...W.flatMap(w=>T.map(t=>`${w.n} ${t} bps`))]];
+    ['ALL',...D.order].forEach(n=>a.push([n,...W.flatMap(w=>T.map(t=>{const b=bpsOf(deaWeek(D,n,w,t));return b==null?'':+b.toFixed(2);}))]));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'DEA Miss');}
+  if(S.cpt){const C=S.cpt,W=weeks(C.maxD),days=W.flatMap(w=>w.days);const a=[['Node','Shift',...days.map(dKey)]];
+    ['ALL',...C.nodes].forEach(n=>['Day','Night','Total'].forEach(sh=>a.push([n,sh,...days.map(d=>cptVal(C,n,d,sh))])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Dock CPT');}
+  if(S.fl){const F=S.fl;const a=[['Node','Type',...F.dates]];F.rows.forEach(r=>{a.push([r.node,'Non Fluid in Fluid %',...F.dates.map(d=>r.f[d]??'')]);a.push([r.node,'Fluid in Non Fluid %',...F.dates.map(d=>r.n[d]??'')]);});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'Fluid Compliance');}
+  if(!wb.SheetNames.length)return toast('No data to export');
+  XLSX.writeFile(wb,`Ripple_Dashboard_${dKey(new Date())}.xlsx`);
+};
+
+// ================= UI wiring =================
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));render();};
+function setNode(k,v){if(k==='dea'||k==='fl'){S.nodes.dea=v;if(v!=='ALL')S.nodes.fl=v;}else S.nodes[k]=v;LS.set('rd-nodes',JSON.stringify(S.nodes));render();}   // FC node drives DEA + Fluid
+$('nFC').onchange=e=>setNode('dea',e.target.value);
+$('nSC').onchange=e=>setNode('cpt',e.target.value);
+$('upl').onclick=()=>$('drop').classList.toggle('hide');
+const dz=$('drop');
+dz.onclick=()=>$('fileIn').click();
+$('fileIn').onchange=e=>handleFiles([...e.target.files]);
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hide');dz.classList.add('hot');}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hot');}));
+document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('hot');if(e.dataTransfer.files.length)handleFiles([...e.dataTransfer.files]);});
+
+load();
+{const st=MYS.get();if(st)applySite(st,false);}
+S.cptNwF=LS.get('rd-cpt-nwf')||'ALL';
+S.flNwF=LS.get('rd-fl-nwf')||'ALL';
+S.deaNwF=LS.get('rd-dea-nwf')||'';
+if(S.nodes.dea&&S.nodes.dea!=='ALL')S.nodes.fl=S.nodes.dea;   // one FC node for DEA + Fluid
+if(S.tab==='rca')S.tab='dea';
+if(LS.get('rd-ob-v')!=='2'){S.ob={};LS.set('rd-ob-v','2');save();}
+Object.values(S.ob||{}).forEach(o=>Object.keys(o).forEach(k=>{if(okN(o[k])==null)delete o[k];}));   // drop NaN / empty values so they are fetched again   // clear old inbound cache
+render();
+$('mySite').onclick=siteModal;
+if(!MYS.get())setTimeout(siteModal,600);   // first use: ask for the user's own site
+setInterval(()=>{if(document.hidden||(document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName)))return;render();},120000);
+window.postMessage({type:'rd-ping'},'*');   // tell the collector the page is ready
+if(window.parent!==window){   // opened inside Ripple
+  window.parent.postMessage({type:'rd-ready'},'*');
+  const x=document.createElement('button');x.className='btn';x.textContent='Close';x.onclick=()=>window.parent.postMessage({type:'rd-close'},'*');
+  document.querySelector('.ctrl').appendChild(x);
+}
+</script>
+
+
+</body></html><!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><style id="qw-theme">:root {
+  --contextual-navbar-foreground-color: #000000 !important;
+  --connection-foreground-color: #FFFFFF !important;
+  --automation-foreground-color: #FFFFFF !important;
+  --global-navbar-background-color: #F3F3F7 !important;
+  --accent-foreground-color: #FFFFFF !important;
+  --primary-foreground-color: #000000 !important;
+  --measure-foreground-color: #CB7600 !important;
+  --dimension-foreground-color: #1B84BF !important;
+  --warning-background-color: #FF9800 !important;
+  --warning-foreground-color: #000000 !important;
+  --success-background-color: #27700E !important;
+  --info-foreground-color: #FFFFFF !important;
+  --secondary-foreground-color: #000000 !important;
+  --info-background-color: #2196F3 !important;
+  --measure-background-color: #FFF8EF !important;
+  --contextual-navbar-background-color: #FFFFFF !important;
+  --accent-background-color: #4200DB !important;
+  --visualization-background-color: #6842FF !important;
+  --connection-background-color: #FF4B14 !important;
+  --secondary-background-color: #F9F9FB !important;
+  --danger-background-color: #C82745 !important;
+  --automation-background-color: #D600BA !important;
+  --success-foreground-color: #FFFFFF !important;
+  --danger-foreground-color: #FFFFFF !important;
+  --dimension-background-color: #EEF8FF !important;
+  --insight-foreground-color: #FFFFFF !important;
+  --primary-background-color: #FFFFFF !important;
+  --insight-background-color: #78008A !important;
+  --visualization-foreground-color: #FFFFFF !important;
+  --global-navbar-foreground-color: #5A5A5B !important;
+  --chat-column-base: 720px !important;
+  --chat-column-max: 720px !important;
+  --color-bg: #faf9fc !important;
+  --color-navbar-bg: #f9f9fb !important;
+  --color-navbar-fg: #131920 !important;
+  --color-navbar-divider: rgba(0, 0, 0, .12) !important;
+  --color-leftnav-bg: #ffffff !important;
+  --color-bg-chat-view: #f9f9fb !important;
+  --color-bg-secondary: #ffffff !important;
+  --color-bg-tertiary: #f9fafb !important;
+  --color-bg-hover: #f3f4f6 !important;
+  --color-surface: #f9fafb !important;
+  --color-surface-hover: #f3f4f6 !important;
+  --color-surface-active: #e5e7eb !important;
+  --color-border: rgba(0, 0, 0, .12) !important;
+  --color-border-light: rgba(0, 0, 0, .06) !important;
+  --color-border-strong: #d1d5db !important;
+  --background-toggle-off-default: rgba(255, 255, 255, 0) !important;
+  --color-primary: #4200db !important;
+  --color-primary-dark: #35009e !important;
+  --color-primary-light: #8575ff !important;
+  --color-primary-bg: #e8e6ff !important;
+  --color-primary-hover-border: #35009e !important;
+  --color-nav-icon-active: #4200db !important;
+  --color-nav-hover-border: #4200db !important;
+  --color-primary-alpha-3: color-mix(in srgb, #4200db 3%, transparent) !important;
+  --color-primary-alpha-5: color-mix(in srgb, #4200db 5%, transparent) !important;
+  --color-primary-alpha-8: color-mix(in srgb, #4200db 8%, transparent) !important;
+  --color-primary-alpha-12: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-primary-alpha-15: color-mix(in srgb, #4200db 15%, transparent) !important;
+  --color-primary-alpha-20: color-mix(in srgb, #4200db 20%, transparent) !important;
+  --color-primary-alpha-25: color-mix(in srgb, #4200db 25%, transparent) !important;
+  --color-primary-alpha-30: color-mix(in srgb, #4200db 30%, transparent) !important;
+  --color-primary-alpha-40: color-mix(in srgb, #4200db 40%, transparent) !important;
+  --color-primary-alpha-50: color-mix(in srgb, #4200db 50%, transparent) !important;
+  --color-primary-alpha-60: color-mix(in srgb, #4200db 60%, transparent) !important;
+  --color-primary-subtle: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-primary-border: color-mix(in srgb, #4200db 30%, transparent) !important;
+  --color-focus-ring: #4200db !important;
+  --color-sidebar-hover: color-mix(in srgb, #4200db 12%, transparent) !important;
+  --color-sidebar-hover-solid: color-mix(in srgb, #4200db 12%, #faf9fc) !important;
+  --block-selection-outline-offset: 2px !important;
+  --color-accent: #4200db !important;
+  --color-accent-foreground: #4200db !important;
+  --color-accent-dark: #35009e !important;
+  --color-accent-light: #e8e6ff !important;
+  --color-accent-inverse: #ffffff !important;
+  --color-link: #4200db !important;
+  --color-brand-ai-gradient-start: #6842ff !important;
+  --color-brand-ai-gradient-mid: #d600ba !important;
+  --color-brand-ai-gradient-end: #ff4b14 !important;
+  --color-brand-kiro: #9147ff !important;
+  --color-primary-gradient-end: #e8e6ff !important;
+  --color-primary-bg-solid: #e8e6ff !important;
+  --color-user-bubble: #F3F3F7 !important;
+  --color-user-bubble-text: #131920 !important;
+  --color-text: #131920 !important;
+  --color-text-secondary: #5e5e5e !important;
+  --color-text-tertiary: #656871 !important;
+  --color-text-muted: #656871 !important;
+  --color-text-on-primary: #ffffff !important;
+  --color-success: #00802f !important;
+  --color-success-dark: #00471e !important;
+  --color-success-light: #d9ffd6 !important;
+  --color-success-hover: #005c26 !important;
+  --color-success-bg: #e6f5eb !important;
+  --color-success-border: #b3d9bf !important;
+  --color-success-foreground: #00802f !important;
+  --color-success-dark-foreground: #00471e !important;
+  --color-success-text: #00471e !important;
+  --color-error: #db0000 !important;
+  --color-error-dark: #700000 !important;
+  --color-error-light: #ffe0e0 !important;
+  --color-error-hover: #ffe0e0 !important;
+  --color-error-bg: #fceaea !important;
+  --color-error-border: #f2cccc !important;
+  --color-error-active-border: #db0000 !important;
+  --color-error-foreground: #db0000 !important;
+  --color-error-dark-foreground: #700000 !important;
+  --color-error-inverse: #ffffff !important;
+  --color-error-text: #700000 !important;
+  --color-warning: #f2b100 !important;
+  --color-warning-dark: #573a00 !important;
+  --color-warning-light: #fffbbd !important;
+  --color-warning-hover: #db9200 !important;
+  --color-warning-bg: #fef7e6 !important;
+  --color-warning-border: #f9dfa3 !important;
+  --color-warning-foreground: #f2b100 !important;
+  --color-warning-dark-foreground: #573a00 !important;
+  --color-warning-inverse: #573a00 !important;
+  --color-surface-warning: #fffbbd !important;
+  --color-text-warning: #573a00 !important;
+  --color-info: #006ce0 !important;
+  --color-info-dark: #002a66 !important;
+  --color-info-light: #d1f1ff !important;
+  --color-info-hover: #003b8f !important;
+  --color-info-bg: #ebf3fc !important;
+  --color-info-border: #b3d1f0 !important;
+  --color-info-foreground: #006ce0 !important;
+  --color-info-dark-foreground: #002a66 !important;
+  --color-info-inverse: #ffffff !important;
+  --color-overlay: rgba(0, 0, 0, .5) !important;
+  --color-shadow: rgba(0, 0, 0, .08) !important;
+  --color-hover: rgba(0, 0, 0, .05) !important;
+  --color-tooltip-bg: rgba(0, 0, 0, .85) !important;
+  --color-tooltip-text: #ffffff !important;
+  --color-voice-purple: #8575ff !important;
+  --color-voice-purple-dark: #4200db !important;
+  --color-voice-purple-light: #8575ff !important;
+  --color-voice-red: #db0000 !important;
+  --color-voice-red-dark: #700000 !important;
+  --color-voice-amber: #f2b100 !important;
+  --color-voice-purple-glow: rgba(66, 0, 219, .4) !important;
+  --color-voice-red-glow: rgba(219, 0, 0, .4) !important;
+  --font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  --font-mono: "SF Mono", "Monaco", "Menlo", "Consolas", monospace !important;
+  --text-2xs: .5625rem !important;
+  --text-xs: .625rem !important;
+  --text-sm: .6875rem !important;
+  --text-base: .75rem !important;
+  --text-md: .8125rem !important;
+  --text-lg: .875rem !important;
+  --text-xl: 1rem !important;
+  --text-2xl: 1.125rem !important;
+  --text-3xl: 1.25rem !important;
+  --text-4xl: 1.5rem !important;
+  --text-5xl: 2rem !important;
+  --spacing-1: calc(.25rem * 1) !important;
+  --spacing-1-5: calc(.25rem * 1.5) !important;
+  --spacing-2: calc(.25rem * 2) !important;
+  --spacing-3: calc(.25rem * 3) !important;
+  --spacing-4: calc(.25rem * 4) !important;
+  --spacing-5: calc(.25rem * 5) !important;
+  --spacing-6: calc(.25rem * 6) !important;
+  --spacing-7: calc(.25rem * 7) !important;
+  --spacing-8: calc(.25rem * 8) !important;
+  --spacing-9: calc(.25rem * 9) !important;
+  --spacing-10: calc(.25rem * 10) !important;
+  --border-radius-rounded-lg: 8px !important;
+  --radius-sm: 6px !important;
+  --radius-md: 10px !important;
+  --radius-card: 12px !important;
+  --radius-lg: 16px !important;
+  --radius-pill: 8px !important;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .05) !important;
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, .08) !important;
+  --shadow-lg: 0 4px 16px 4px rgba(0, 0, 0, .16), 0 2px 6px 1px rgba(0, 0, 0, .16) !important;
+  --color-success-bg-solid: #d9ffd6 !important;
+  --color-error-bg-solid: #ffe0e0 !important;
+  --color-error-border-solid: #ffe0e0 !important;
+  --color-warning-bg-solid: #fffbbd !important;
+  --color-warning-text: #573a00 !important;
+  --color-info-bg-solid: #d1f1ff !important;
+  --color-info-bg-solid-alt: #d1f1ff !important;
+  --color-info-text: #002a66 !important;
+  --color-info-text-alt: #002a66 !important;
+  --color-emerald: #10b981 !important;
+  --color-teal: #4ecdc4 !important;
+  --color-code-bg: #F3F3F7 !important;
+  --color-code-header-bg: #f1f3f5 !important;
+  --color-code-text: #24292e !important;
+  --color-code-border: #e1e4e8 !important;
+  --color-code-muted: #6a737d !important;
+  --color-inline-code-bg: #F3F3F7 !important;
+  --color-inline-code-text: #24292e !important;
+  --color-inline-code-border: #e1e4e8 !important;
+  --color-scrollbar-thumb: #d1d5db !important;
+  --color-scrollbar-track: transparent !important;
+  --qs-data-cat-01: #4338CA !important;
+  --qs-data-cat-02: #D97706 !important;
+  --qs-data-cat-03: #0891B2 !important;
+  --qs-data-cat-04: #8B5CF6 !important;
+  --qs-data-cat-05: #15803D !important;
+  --qs-data-cat-06: #0C4A6E !important;
+  --qs-data-cat-07: #D946EF !important;
+  --qs-data-cat-08: #65A30D !important;
+  --qs-data-cat-09: #1D4ED8 !important;
+  --qs-data-cat-10: #831843 !important;
+  --qs-data-cat-11: #C2410C !important;
+  --qs-data-cat-12: #115E59 !important;
+  --qs-data-cat-other: #737373 !important;
+  --qs-content: #fff !important;
+  --qs-main: #f9f9fb !important;
+  --qs-primary-foreground: #131920 !important;
+  --qs-secondary-foreground: #656871 !important;
+  --qs-tertiary-foreground: #656871 !important;
+  --qs-placeholder-foreground: #656871 !important;
+  --qs-divider: #dedee3 !important;
+  --qs-default-border: #8c8c94 !important;
+  --qs-neutral-soft: #b4b4bb !important;
+  --qs-neutral-gray-50: #f9fafb !important;
+  --qs-tertiary-background: #f9fafb !important;
+  --qs-action-hover: #f3f3f7 !important;
+  --qs-primary-default: #4200db !important;
+  --qs-primary-dark: #35009e !important;
+  --qs-primary-medium: #8575ff !important;
+  --qs-primary-light: #e8e6ff !important;
+  --qs-primary-inverse: #fff !important;
+  --qs-success-default: #00802f !important;
+  --qs-success-dark: #00471e !important;
+  --qs-success-light: #d9ffd6 !important;
+  --qs-error-default: #db0000 !important;
+  --qs-error-dark: #700000 !important;
+  --qs-warning-default: #f2b100 !important;
+  --qs-warning-dark: #573a00 !important;
+  --qs-warning-light: #fffbbd !important;
+  --qs-info-default: #006ce0 !important;
+  --qs-info-dark: #002a66 !important;
+  --safe-top: 0.0px !important;
+  --safe-bottom: 0.0px !important;
+  --safe-left: 0.0px !important;
+  --safe-right: 0.0px !important;
+  --qs-action-active: #e8e6ff !important;
+  --qs-action-active-hover: #b2a8ff !important;
+  --qs-action-disabled: #f3f3f7 !important;
+  --qs-active-border: #4200db !important;
+  --qs-application-navbar: #4200db !important;
+  --qs-application-navbar-dark: #35009e !important;
+  --qs-application-navbar-foreground: #fff !important;
+  --qs-application-navbar-light: #e8e6ff !important;
+  --qs-automation-dark: #660052 !important;
+  --qs-automation-default: #d600ba !important;
+  --qs-automation-light: #ffe0fb !important;
+  --qs-automation-medium: #b3008f !important;
+  --qs-automation-soft: #ff94f1 !important;
+  --qs-avatar-blue-bg: #d1f1ff !important;
+  --qs-avatar-blue-fg: #002a66 !important;
+  --qs-avatar-fuchsia-bg: #fce6ff !important;
+  --qs-avatar-fuchsia-fg: #590066 !important;
+  --qs-avatar-green-bg: #d9ffd6 !important;
+  --qs-avatar-green-fg: #00471e !important;
+  --qs-avatar-neutral-bg: #dedee3 !important;
+  --qs-avatar-neutral-fg: #131920 !important;
+  --qs-avatar-orange-bg: #ffe0d6 !important;
+  --qs-avatar-orange-fg: #661800 !important;
+  --qs-avatar-pink-bg: #ffe0fb !important;
+  --qs-avatar-pink-fg: #660052 !important;
+  --qs-avatar-primary-bg: #e8e6ff !important;
+  --qs-avatar-primary-fg: #35009e !important;
+  --qs-avatar-red-bg: #ffe0e0 !important;
+  --qs-avatar-red-fg: #700000 !important;
+  --qs-avatar-violet-bg: #f2e5ff !important;
+  --qs-avatar-violet-fg: #45008a !important;
+  --qs-avatar-yellow-bg: #fffbbd !important;
+  --qs-avatar-yellow-fg: #573a00 !important;
+  --qs-blue-100: #e2ebff !important;
+  --qs-blue-1000: #060d27 !important;
+  --qs-blue-200: #c2d5ff !important;
+  --qs-blue-300: #9fbdff !important;
+  --qs-blue-400: #7ea0fc !important;
+  --qs-blue-50: #fafbff !important;
+  --qs-blue-500: #517df6 !important;
+  --qs-blue-600: #2d5fe8 !important;
+  --qs-blue-700: #1d3cb9 !important;
+  --qs-blue-800: #162c85 !important;
+  --qs-blue-900: #102165 !important;
+  --qs-blue-950: #0b1746 !important;
+  --qs-brand: #fff !important;
+  --qs-brand-foreground: #131920 !important;
+  --qs-brand-navbar: #131920 !important;
+  --qs-brand-navbar-dark: #000 !important;
+  --qs-brand-navbar-foreground: #fff !important;
+  --qs-brand-navbar-light: #dedee3 !important;
+  --qs-coachmark: #006ce0 !important;
+  --qs-connection-dark: #661800 !important;
+  --qs-connection-default: #db3300 !important;
+  --qs-connection-light: #ffe0d6 !important;
+  --qs-connection-soft: #ff997a !important;
+  --qs-content-inverse: #333843 !important;
+  --qs-content-inverse-active: #131920 !important;
+  --qs-contrast-foreground: #131920 !important;
+  --qs-control-selected-bg: #4200db !important;
+  --qs-control-selected-hover-bg: #35009e !important;
+  --qs-darkpurple1-100: #eee1ef !important;
+  --qs-darkpurple1-1000: #130b14 !important;
+  --qs-darkpurple1-200: #dcc0dd !important;
+  --qs-darkpurple1-300: #c99ecc !important;
+  --qs-darkpurple1-400: #b57ab8 !important;
+  --qs-darkpurple1-50: #f8f2f8 !important;
+  --qs-darkpurple1-500: #97529b !important;
+  --qs-darkpurple1-600: #754078 !important;
+  --qs-darkpurple1-700: #542e57 !important;
+  --qs-darkpurple1-800: #472749 !important;
+  --qs-darkpurple1-900: #341c35 !important;
+  --qs-darkpurple1-950: #241325 !important;
+  --qs-darkpurple2-100: #f1e3fc !important;
+  --qs-darkpurple2-1000: #1b042f !important;
+  --qs-darkpurple2-200: #e7d0fb !important;
+  --qs-darkpurple2-300: #d6b0f8 !important;
+  --qs-darkpurple2-400: #be81f3 !important;
+  --qs-darkpurple2-50: #f8f1fe !important;
+  --qs-darkpurple2-500: #a652ef !important;
+  --qs-darkpurple2-600: #8e24eb !important;
+  --qs-darkpurple2-700: #7413c9 !important;
+  --qs-darkpurple2-800: #580e98 !important;
+  --qs-darkpurple2-900: #36095d !important;
+  --qs-darkpurple2-950: #260642 !important;
+  --qs-data-categorical-01: #4338ca !important;
+  --qs-data-categorical-02: #d97706 !important;
+  --qs-data-categorical-03: #0891b2 !important;
+  --qs-data-categorical-04: #8b5cf6 !important;
+  --qs-data-categorical-05: #15803d !important;
+  --qs-data-categorical-06: #0c4a6e !important;
+  --qs-data-categorical-07: #d946ef !important;
+  --qs-data-categorical-08: #65a30d !important;
+  --qs-data-categorical-09: #1d4ed8 !important;
+  --qs-data-categorical-10: #831843 !important;
+  --qs-data-categorical-11: #c2410c !important;
+  --qs-data-categorical-12: #115e59 !important;
+  --qs-data-categorical-other: #737373 !important;
+  --qs-data-divergent-negative: #ea580c !important;
+  --qs-data-divergent-positive: #4f46e5 !important;
+  --qs-data-divergent-red-green-negative: #dc2626 !important;
+  --qs-data-divergent-red-green-positive: #16a34a !important;
+  --qs-data-missing: #d4d4d4 !important;
+  --qs-data-sentiment-neutral: #737373 !important;
+  --qs-data-sentiment-warning: #9e6900 !important;
+  --qs-data-sequential-duochromatic-high: #1e1b4b !important;
+  --qs-data-sequential-duochromatic-low: #8b5cf6 !important;
+  --qs-data-sequential-monochromatic-high: #4f46e5 !important;
+  --qs-default-badge: #b4b4bb !important;
+  --qs-default-badge-dot: #656871 !important;
+  --qs-dimension: #4200db !important;
+  --qs-dimension-experimental: #4200db !important;
+  --qs-dimension-experimental-foreground: #4200db !important;
+  --qs-dimension-foreground: #fff !important;
+  --qs-disabled: #8c8c94 !important;
+  --qs-disabled-border: #dedee3 !important;
+  --qs-disabled-foreground: #b4b4bb !important;
+  --qs-divider-light: #f3f3f7 !important;
+  --qs-error-active-border: #db0000 !important;
+  --qs-error-border: #ffe0e0 !important;
+  --qs-error-foreground: #db0000 !important;
+  --qs-error-inverse: #fff !important;
+  --qs-error-light: #ffe0e0 !important;
+  --qs-error-medium: #900 !important;
+  --qs-error-soft: #ff9e9e !important;
+  --qs-focus-offset: 1px !important;
+  --qs-font-base-letter-spacing: .15px !important;
+  --qs-font-display: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-font-family: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
+  --qs-gradient-automation-light-stop: #ffe0fb !important;
+  --qs-gradient-automation-medium-stop: #b3008f !important;
+  --qs-gradient-automation-stop: #d600ba !important;
+  --qs-gradient-connection-light-stop: #ffe0d6 !important;
+  --qs-gradient-connection-stop: #db3300 !important;
+  --qs-gradient-insight-light-stop: #fce6ff !important;
+  --qs-gradient-insight-stop: #a000b8 !important;
+  --qs-gradient-visualization-light-stop: #f2e5ff !important;
+  --qs-gradient-visualization-stop: #7300e5 !important;
+  --qs-green-100: #ccffd8 !important;
+  --qs-green-1000: #001409 !important;
+  --qs-green-200: #a9efba !important;
+  --qs-green-300: #84d39a !important;
+  --qs-green-400: #71c68c !important;
+  --qs-green-50: #f0fff3 !important;
+  --qs-green-500: #5bbe7a !important;
+  --qs-green-600: #3c955a !important;
+  --qs-green-700: #227340 !important;
+  --qs-green-800: #00441f !important;
+  --qs-green-900: #003317 !important;
+  --qs-green-950: #002410 !important;
+  --qs-grid-gap: 16px !important;
+  --qs-grid-gap-xl: 24px !important;
+  --qs-hero-banner-button-hover: color-mix(in srgb, #fff, transparent 60%) !important;
+  --qs-hover-border: #333843 !important;
+  --qs-info-inverse: #fff !important;
+  --qs-info-light: #d1f1ff !important;
+  --qs-info-medium: #003b8f !important;
+  --qs-info-soft: #75cfff !important;
+  --qs-insight-dark: #590066 !important;
+  --qs-insight-default: #a000b8 !important;
+  --qs-insight-light: #fce6ff !important;
+  --qs-insight-soft: #f299ff !important;
+  --qs-main-foreground: #131920 !important;
+  --qs-main-secondary-foreground: #656871 !important;
+  --qs-measure: #00802f !important;
+  --qs-measure-experimental: #f2b100 !important;
+  --qs-measure-experimental-foreground: #f2b100 !important;
+  --qs-measure-foreground: #fff !important;
+  --qs-neutral-0: #fff !important;
+  --qs-neutral-100: #f5f3ef !important;
+  --qs-neutral-1000: #0b0a0a !important;
+  --qs-neutral-200: #ece9e4 !important;
+  --qs-neutral-300: #e2dfda !important;
+  --qs-neutral-400: #cdc9c1 !important;
+  --qs-neutral-50: #faf9f7 !important;
+  --qs-neutral-500: #adaaa3 !important;
+  --qs-neutral-600: #94918b !important;
+  --qs-neutral-700: #7d7a73 !important;
+  --qs-neutral-800: #5e5b56 !important;
+  --qs-neutral-900: #302f2c !important;
+  --qs-neutral-950: #151310 !important;
+  --qs-neutral-black: #000 !important;
+  --qs-neutral-dark: #333843 !important;
+  --qs-neutral-deep: #656871 !important;
+  --qs-neutral-default: #dedee3 !important;
+  --qs-neutral-light: #f3f3f7 !important;
+  --qs-neutral-lightest: #f9f9fb !important;
+  --qs-neutral-medium: #8c8c94 !important;
+  --qs-neutral-strong: #131920 !important;
+  --qs-neutral-white: #fff !important;
+  --qs-overlay: color-mix(in srgb, #131920, transparent 50%) !important;
+  --qs-popover-border: transparent !important;
+  --qs-primary-inverse-foreground: #fff !important;
+  --qs-primary-soft: #b2a8ff !important;
+  --qs-progress-active: #4200db !important;
+  --qs-red-100: #ffe4e1 !important;
+  --qs-red-1000: #240004 !important;
+  --qs-red-200: #ffc7c2 !important;
+  --qs-red-300: #ffa099 !important;
+  --qs-red-400: #eb6560 !important;
+  --qs-red-50: #fff6f5 !important;
+  --qs-red-500: #c33c38 !important;
+  --qs-red-600: #aa2b2b !important;
+  --qs-red-700: #8a0f0f !important;
+  --qs-red-800: #6e000d !important;
+  --qs-red-900: #57000a !important;
+  --qs-red-950: #3d0007 !important;
+  --qs-secondary: #dedee3 !important;
+  --qs-secondary-dark: #b4b4bb !important;
+  --qs-secondary-light: #f3f3f7 !important;
+  --qs-shadow: #00000029 !important;
+  --qs-shadow-lg: 0 4px 16px 4px #00000029, 0 2px 6px 1px #00000029 !important;
+  --qs-shadow-md: 0 0 2px 0 #00000029, 0 2px 8px 1px #00000029 !important;
+  --qs-shadow-pin-left: inset -4px 0 4px -4px #00000029 !important;
+  --qs-shadow-pin-right: inset 4px 0 4px -4px #00000029 !important;
+  --qs-shadow-sm: 0 0 2px 0 #00000029, 0 0 4px 0 #00000029 !important;
+  --qs-shadow-xl: 0 4px 8px 2px #00000029, 0 6px 20px 4px #00000029 !important;
+  --qs-spice: #ff9800 !important;
+  --qs-success-inverse: #fff !important;
+  --qs-success-medium: #005c26 !important;
+  --qs-success-soft: #aeffa8 !important;
+  --qs-tag-default: #dedee3 !important;
+  --qs-tag-soft-border: #b4b4bb !important;
+  --qs-toggle-tile-lg: calc(.25rem * 15) !important;
+  --qs-toggle-tile-md: calc(.25rem * 12) !important;
+  --qs-toggle-tile-sm: calc(.25rem * 8) !important;
+  --qs-transparent: transparent !important;
+  --qs-visualization-dark: #45008a !important;
+  --qs-visualization-default: #7300e5 !important;
+  --qs-visualization-light: #f2e5ff !important;
+  --qs-visualization-soft: #d4a8ff !important;
+  --qs-warning-experimental: #f2b100 !important;
+  --qs-warning-experimental-light: #fffbbd !important;
+  --qs-warning-experimental-light-foreground: #fffbbd !important;
+  --qs-warning-inverse: #573a00 !important;
+  --qs-warning-medium: #8a5a00 !important;
+  --qs-warning-soft: #ffed4d !important;
+  --qs-width-modal-lg: 1136px !important;
+  --qs-width-modal-md: 600px !important;
+  --qs-width-modal-sm: 384px !important;
+  --qs-yellow-100: #fff5cf !important;
+  --qs-yellow-1000: #1f1100 !important;
+  --qs-yellow-200: #ffe79e !important;
+  --qs-yellow-300: #fbd86f !important;
+  --qs-yellow-400: #facb3d !important;
+  --qs-yellow-50: #fffcf0 !important;
+  --qs-yellow-500: #e2ac36 !important;
+  --qs-yellow-600: #ca8d2b !important;
+  --qs-yellow-700: #9d672f !important;
+  --qs-yellow-800: #7a4c19 !important;
+  --qs-yellow-900: #522e00 !important;
+  --qs-yellow-950: #381f00 !important;
+  --qs-duration-reorder: .125s !important;
+  --qs-ease-reorder: ease-in-out !important;
+  --z-subtask-modal: 10000 !important;
+  --z-above-subtask-modal: 10001 !important;
+  --react-pdf-text-layer: 1 !important;
+  --highlight-bg-color: rgba(180, 0, 170, 1) !important;
+  --highlight-selected-bg-color: rgba(0, 100, 0, 1) !important;
+  --react-pdf-annotation-layer: 1 !important;
+  --annotation-unfocused-field-background: url("data:image/svg+xml;charset=UTF-8,<svg width='1px' height='1px' xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' style='fill:rgba(0, 54, 255, 0.13);'/></svg>") !important;
+  --input-focus-border-color: Highlight !important;
+  --input-focus-outline: 1px solid Canvas !important;
+  --input-unfocused-border-color: transparent !important;
+  --input-disabled-border-color: transparent !important;
+  --input-hover-border-color: black !important;
+  --link-outline: none !important;
+}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Ripple Compliance Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#232f3e;--ink:#16191f;--orange:#ff9900;--blue:#0b63b8;--bg:#f6f7f9;--card:#fff;--line:#e2e5e9;--line2:#eef0f3;--mut:#545b64;--red:#b3261e;--redbg:#fdecea;--grn:#0a6b4f;--grnbg:#e6f4ee;--head:#f3f5f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Amazon Ember',-apple-system,'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;color:var(--ink);padding:16px 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:20px;font-weight:700;color:var(--navy)} header .s{font-size:12px;color:var(--mut);margin-top:4px}
+.ctrl{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mut);font-weight:600}
+.fld select{min-width:120px}
+select,.btn{font-size:13px;padding:7px 12px;border-radius:6px;border:1px solid #c6ccd3;background:#fff;color:var(--ink);cursor:pointer;font-family:inherit}
+select:focus,.btn:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.btn:hover{background:#f3f5f7}
+.btn.o{background:var(--orange);border-color:#e68a00;font-weight:700;color:#16191f}
+.btn.o:hover{background:#f08c00}
+.btn:disabled{opacity:.7;cursor:wait}
+.pill{font-size:12px;padding:6px 10px;border-radius:6px;background:#f1f3f5;color:var(--mut);border:1px solid var(--line);display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.pill::before{content:'';width:8px;height:8px;border-radius:50%;background:#9aa3ad}
+.pill.ok{background:var(--grnbg);color:var(--grn);border-color:#bfe3d2}
+.pill.ok::before{background:#1a9a6c}
+nav{display:flex;gap:2px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:19;overflow-x:auto}
+nav button{border:none;background:none;padding:12px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;font-weight:600;white-space:nowrap;font-family:inherit}
+nav button:hover{color:var(--navy)}
+nav button.on{color:var(--navy);border-bottom-color:var(--orange)}
+main{padding:20px 24px 40px;max-width:1600px;margin:auto}
+.drop{border:2px dashed #c6ccd3;border-radius:10px;background:#fff;padding:26px;text-align:center;color:var(--mut);margin-bottom:18px;cursor:pointer}
+.drop.hot{border-color:var(--orange);background:#fff8ec}
+.drop b{color:var(--navy);font-size:15px}
+.files{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.files span{font-size:12px;padding:4px 10px;border-radius:20px;background:#eef0f2}
+.files span.ok{background:var(--grnbg);color:var(--grn);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}
+.kpi{position:relative;background:var(--card);border:1px solid var(--line);border-top:3px solid #c6ccd3;border-radius:8px;padding:14px 16px 12px}
+.kpi.bad{border-top-color:var(--red)} .kpi.good{border-top-color:#1a9a6c}
+.kpi.bad::after,.kpi.good::after{position:absolute;top:12px;right:12px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.kpi.bad::after{content:'Needs attention';background:var(--redbg);color:var(--red)}
+.kpi.good::after{content:'On track';background:var(--grnbg);color:var(--grn)}
+.kpi .l{font-size:12.5px;color:var(--mut);font-weight:600;padding-right:112px;min-height:32px;line-height:1.3}
+.kpi .v{font-size:32px;font-weight:700;margin:6px 0 4px;line-height:1.1;color:var(--ink);background:none!important;padding:0!important}
+.kpi .v.r{color:var(--red)} .kpi .v.g{color:var(--grn)}
+.kpi .v small{font-size:14px;color:var(--mut);font-weight:500}
+.kpi .d{font-size:12.5px} .kpi .pw{font-size:12px;color:var(--mut);margin-top:8px;border-top:1px solid var(--line2);padding-top:8px}
+.up{color:var(--red);font-weight:700} .dn{color:var(--grn);font-weight:700}
+.sec{font-size:15px;font-weight:700;margin:24px 0 10px;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.wrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;max-height:640px}
+table{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap;width:100%}
+th,td{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:8px 10px;text-align:center}
+th{background:var(--head);color:var(--navy);font-weight:700;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}
+tr.h2 th{top:34px;background:#fafbfc;font-size:11.5px;font-weight:600;color:var(--mut)}
+th.wk0{background:#eceff3} th.wk1{background:#e3eefa;color:#0b4f8a}
+td.lbl{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;z-index:1}
+tr.zone td{background:#f4f7fa;font-weight:700} tr.zone td.lbl{background:#f4f7fa}
+tr.tot td{background:#fdf6e9;font-weight:700} tr.tot td.lbl{background:#fdf6e9}
+td.wkc{background:#f8f9fb;font-weight:700}
+.r{background:var(--redbg)!important;color:var(--red);font-weight:700}
+.g{color:var(--grn)}
+.f{color:#8a939c}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy)}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+.bar .n{width:70px;font-weight:600} .bar .t{flex:1;background:#eef0f2;border-radius:4px;height:14px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--blue)} .bar .t i.r2{background:#c8402f}
+.bar .v{width:72px;text-align:right}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--line)}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}
+.chart .c .b{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:var(--blue)}
+.chart .c .b.r2{background:#c8402f} .chart .c .b.p{background:#9aa7b4}
+.chart .c .b.stack{display:flex;flex-direction:column;background:none}
+.lab{display:flex;gap:6px;font-size:11px;color:var(--mut)} .lab div{flex:1;text-align:center}
+.empty{padding:40px;text-align:center;color:var(--mut);background:#fff;border-radius:8px;border:1px solid var(--line)}
+.legend{font-size:12px;color:var(--mut);font-weight:400}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}
+.hide{display:none}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:99;max-width:90vw}
+
+.panel{background:#fff;border:1px solid var(--line);border-top:3px solid var(--orange);border-radius:8px;padding:16px 18px;margin-bottom:20px}
+.panel .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.panel .ph b{font-size:16px;color:var(--navy)}
+.panel .ver{font-size:11px;font-weight:700;background:#fff3dc;color:#8a5300;border:1px solid #f5d9a8;border-radius:10px;padding:2px 8px;margin-left:8px}
+.panel .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.panel .lb{font-size:13px;font-weight:600;color:var(--mut);min-width:44px}
+#cWeek{min-width:260px}
+#wktbl .wrap{max-height:none;margin-top:8px} #wktbl tr.pick{cursor:pointer} #wktbl tr.pick:hover td{background:#f4f7fa} #wktbl tr.sel td{background:#e3eefa!important;font-weight:700}
+#wktbl .cap{font-size:13px;font-weight:700;color:var(--navy);margin-top:16px}
+.panel input[type=date]{font:inherit;font-size:13px;padding:6px 10px;border:1px solid #c6ccd3;border-radius:6px}
+.panel .hint{font-size:12px;color:var(--grn);font-weight:600}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border:1px solid #c6ccd3;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+.seg button.on{border-color:var(--blue);background:#eef5fd;color:#0b4f8a;box-shadow:inset 0 0 0 1px var(--blue)}
+.info{font-size:12.5px;background:#f1f6fc;border:1px solid #d6e4f5;color:#0b4f8a;border-radius:6px;padding:8px 12px;margin-bottom:12px}
+.btn.big{width:100%;padding:12px;font-size:15px}
+.stbox{margin-top:12px;border-radius:6px;padding:9px 12px;font-size:13px;border:1px solid var(--line);background:#f8f9fb;color:var(--mut)}
+.stbox.ok{background:var(--grnbg);border-color:#bfe3d2;color:var(--grn)}
+.stbox.run{background:#fff8ec;border-color:#f5d9a8;color:#7a4a00}
+.stbox.err{background:var(--redbg);border-color:#f3c3bd;color:var(--red)}
+.stbox small{display:block;margin-top:2px;opacity:.9}
+#daysum .kpis{margin:16px 0 0}
+@media (max-width:700px){header,main,nav{padding-left:14px;padding-right:14px}.kpi .v{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Ripple Compliance Dashboard</h1>
+    <div class="s" id="sub">DEA Miss · Dock CPT Misses · Fluid / Non-Fluid Compliance</div>
+  </div>
+  <div class="ctrl">
+    <label class="fld">FC<select id="nFC"></select></label>
+    <label class="fld">SC<select id="nSC"></select></label>
+    <button class="btn o" id="mySite" title="Set your FC / SC site and check what is not working">⚙ My Site &amp; Troubleshoot</button>
+    <button class="btn" id="upl">Upload</button>
+    <button class="btn" id="xls">Export Excel</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="dea" class="on">DEA Miss Analysis</button>
+  <button data-t="cpt">Dock CPT</button>
+  <button data-t="fl">Fluid Compliance</button>
+</nav>
+<main>
+  <div class="drop hide" id="drop">
+    <b>Drop Ripple raw files here</b> (or click to choose)<br>
+    <span style="font-size:12px">DEA raw (.xlsx, "raw" sheet) · Dock CPT raw (.csv/.xlsx, one or more days) · Fluid report (.xlsx) — file type is detected automatically</span>
+    <div class="files"><span id="fDEA">DEA</span><span id="fCPT">Dock CPT</span><span id="fFL">Fluid</span><span id="fRCA">DEA Deep Dive</span></div>
+    <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
+  </div>
+  <section class="panel" id="ctl">
     <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.14</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
