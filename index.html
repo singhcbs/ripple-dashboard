@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.3.16</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.4.4</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -897,10 +897,16 @@ function viewCPT(full){
   return h;
 }
 // ---- Tracking ID table ----
-const TT={q:'',day:'',sh:'',f:{},lim:200};
+const TT={q:'',day:'',sh:'',f:{},lim:200,wk:''};
 function trackTable(C,nd,W){
   if(!C.det)return '<div class="sec">CPT Miss — Tracking IDs</div><div class="empty">Refresh data to load tracking ID details</div>';
-  const days=W.flatMap(w=>w.days).filter(d=>!future(d)).map(dKey);
+  // v3.4.4: Week dropdown - default = current week; older weeks stay saved and show when selected
+  const wkOf=k=>{const d=new Date(k+'T00:00:00');d.setDate(d.getDate()-d.getDay());return dKey(d);};
+  const curWk=wkOf(dKey(TODAY));
+  const wks=[...new Set([curWk,...C.det.filter(r=>nd==='ALL'||r[0]===nd).map(r=>wkOf(String(r[1]).slice(0,10))).filter(k=>/^\d{4}-/.test(k))])].sort().reverse();
+  if(TT.wk&&!wks.includes(TT.wk))TT.wk='';
+  const selWk=TT.wk||curWk, days=mkW(selWk).days.filter(d=>!future(d)).map(dKey);
+  const wkCnt=k=>C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&wkOf(String(r[1]).slice(0,10))===k).length;
   const q=TT.q.toLowerCase();
   const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[])];
   const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1]));
@@ -914,6 +920,7 @@ function trackTable(C,nd,W){
   const active=!!(TT.day||TT.sh||TT.q||Object.keys(TT.f).some(i=>FI.includes(+i)));
   let h=`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows${TT.day?' · '+dl(TT.day):''}</span></div>
   <div class="ctrl" style="margin-bottom:8px">
+    <label style="font-size:12px;font-weight:700">Week <select id="ttW">${wks.map(k=>`<option value="${k===curWk?'':k}" ${k===selWk?'selected':''}>${esc(wkLbl(k))}${k===curWk?' (current)':''} · ${wkCnt(k)}</option>`).join('')}</select></label>
     <label style="font-size:12px;font-weight:700">Date <select id="ttD"><option value="">All days (${base.length})</option>${days.slice().reverse().map(d=>`<option value="${d}" ${d===TT.day?'selected':''}>${dl(d)} · ${byDay[d]||0}</option>`).join('')}</select></label>
     <label style="font-size:12px;font-weight:700">Shift <select id="ttS"><option value="">Day + Night</option><option ${TT.sh==='Day'?'selected':''}>Day</option><option ${TT.sh==='Night'?'selected':''}>Night</option></select></label>
     <input id="ttQ" placeholder="Search tracking ID or lane" value="${esc(TT.q)}" style="padding:7px 10px;border:1px solid #c5ccd3;border-radius:6px;min-width:240px">
@@ -931,13 +938,14 @@ function trackTable(C,nd,W){
   if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Show more (${(L.length-TT.lim).toLocaleString('en-IN')} remaining)</button></div>`;
   setTimeout(()=>{
     const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},350);};}
+    $('ttW')&&($('ttW').onchange=e=>{TT.wk=e.target.value;TT.day='';TT.lim=200;render();});
     $('ttD')&&($('ttD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
     $('ttS')&&($('ttS').onchange=e=>{TT.sh=e.target.value;TT.lim=200;render();});
     $('ttM')&&($('ttM').onclick=()=>{TT.lim+=500;render();});
     $('ttC')&&($('ttC').onclick=()=>{TT.day='';TT.sh='';TT.q='';TT.f={};TT.lim=200;render();});
     document.querySelectorAll('.ttc').forEach(b=>b.onclick=()=>{TT.day=TT.day===b.dataset.d?'':b.dataset.d;TT.lim=200;render();});
     document.querySelectorAll('.ttf').forEach(s=>s.onchange=()=>{const i=s.dataset.i;if(s.value==='__ALL')delete TT.f[i];else TT.f[i]=s.value;TT.lim=200;render();});
-    $('ttX')&&($('ttX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([cols,...L.map(r=>r.slice(0,cols.length))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CPT Tracking IDs');XLSX.writeFile(wb,`CPT_Miss_TrackingIDs_${nd}_${TT.day||'all'}.xlsx`);});
+    $('ttX')&&($('ttX').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([cols,...L.map(r=>r.slice(0,cols.length))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CPT Tracking IDs');XLSX.writeFile(wb,`CPT_Miss_TrackingIDs_${nd}_${TT.day||('week_'+selWk)}.xlsx`);});
   },0);
   return h;
 }
@@ -1157,7 +1165,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.3.16 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.4.4 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
