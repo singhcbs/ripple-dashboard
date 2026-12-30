@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.5.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.5.1</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -908,9 +908,9 @@ function trackTable(C,nd,W){
   const selWk=TT.wk||curWk, days=mkW(selWk).days.filter(d=>!future(d)).map(dKey);
   const wkCnt=k=>C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&wkOf(String(r[1]).slice(0,10))===k).length;
   const q=TT.q.toLowerCase();
-  const nX=5+(C.xh||[]).length, ddOf=t=>(S.cptdd||{})[String(t)];   // v3.5.0: CPT Deep Dive results
+  const nX=5+(C.xh||[]).length, ddOf=t=>(S.cptdd||{})[String(t)], need=t=>{const z=ddOf(t);return !z||!z.re||z.re==='Unknown';};   // v3.5.0: CPT Deep Dive results
   const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[]),'Fluid/Non-Fluid','Rec/Exp'];
-  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1])).map(r=>{const z=ddOf(r[3]);return [...r.slice(0,nX),z?(z.fl||'Unknown'):'Not run',z?(z.re||'Unknown'):'Not run'];});
+  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1])).map(r=>{const z=ddOf(r[3]);return [...r.slice(0,nX),z&&z.re!=='Unknown'?(z.fl||'Unknown'):'Not run',z&&z.re!=='Unknown'?z.re:'Not run'];});
   const byDay={}; base.forEach(r=>byDay[r[1]]=(byDay[r[1]]||0)+1);
   if(TT.day&&!days.includes(TT.day))TT.day='';
   const FI=[...new Set([0,5,nX,nX+1])].filter(i=>i<cols.length&&!(i===0&&nd!=='ALL'));
@@ -925,8 +925,10 @@ function trackTable(C,nd,W){
     return `<div style="flex:1;min-width:320px"><div style="font-weight:700;margin:0 0 6px">${t}</div><div class="wrap"><table><tr><th style="text-align:left">${t}</th>${pvDays.map(d=>`<th>${dLbl(new Date(d+'T00:00:00'))}</th>`).join('')}<th>Total</th><th>%</th></tr>
       ${vals.map(v=>{const x=L.filter(r=>f(r)===v);return `<tr><td style="text-align:left">${esc(v||'(blank)')}</td>${pvDays.map(d=>{const n=x.filter(r=>r[1]===d).length;return `<td>${n||''}</td>`;}).join('')}<td><b>${x.length}</b></td><td>${(x.length/PT*100).toFixed(1)}</td></tr>`;}).join('')}
       <tr class="total"><td style="text-align:left">Grand total</td>${pvDays.map(d=>`<td>${L.filter(r=>r[1]===d).length||''}</td>`).join('')}<td>${L.length}</td><td>100</td></tr></table></div></div>`;};
-  const notRun=[...new Set(L.filter(r=>!ddOf(r[3])).map(r=>r[3]))].length;
+  const notRun=[...new Set(L.filter(r=>need(r[3])).map(r=>r[3]))].length;
   const PV=`<div class="sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">CPT Miss Analysis · ${esc(nd)}
+    <label style="font-size:12px;font-weight:700">Week <select id="cddW">${wks.map(k=>`<option value="${k===curWk?'':k}" ${k===selWk?'selected':''}>${esc(wkLbl(k))}${k===curWk?' (current)':''}</option>`).join('')}</select></label>
+    <label style="font-size:12px;font-weight:700">Date <select id="cddD"><option value="">All days</option>${days.slice().reverse().map(d=>`<option value="${d}" ${d===TT.day?'selected':''}>${dl(d)}</option>`).join('')}</select></label>
     <button class="btn o" id="cddRun">Run CPT Deep Dive (${TT.day?dl(TT.day):esc(wkLbl(selWk))} · ${notRun||L.length} TIDs${notRun?'':' again'})</button>
     <button class="btn" id="cddX">Export CPT base file</button></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px">${pv('Rec/Exp',r=>r[nX+1])}${pv('Fluid/Non-Fluid',r=>r[nX])}${pv('Remarks',()=> 'Pending (rules not set yet)')}</div>`;
@@ -950,9 +952,11 @@ function trackTable(C,nd,W){
   if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Show more (${(L.length-TT.lim).toLocaleString('en-IN')} remaining)</button></div>`;
   setTimeout(()=>{
     const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},350);};}
+    $('cddW')&&($('cddW').onchange=e=>{TT.wk=e.target.value;TT.day='';TT.lim=200;render();});
+    $('cddD')&&($('cddD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
     $('cddRun')&&($('cddRun').onclick=()=>{
       if(!$('conn').classList.contains('ok')){toast('Script not connected - turn on Ripple Dashboard in Tampermonkey',6000);return;}
-      const pick=L.some(r=>!ddOf(r[3]))?L.filter(r=>!ddOf(r[3])):L;
+      const pick=L.some(r=>need(r[3]))?L.filter(r=>need(r[3])):L;
       const items=[...new Map(pick.map(r=>[String(r[3]),{tid:String(r[3]),node:String(r[0])}])).values()].filter(x=>/\d{6,}/.test(x.tid));
       if(!items.length){toast('No tracking IDs in this selection',4000);return;}
       window._lastMsg=Date.now();const b=$('refresh');if(b){b.disabled=true;b.textContent='Refreshing…';}
@@ -1189,7 +1193,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.5.0 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.5.1 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
