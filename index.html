@@ -632,7 +632,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
 </header>
 <nav id="tabs">
   <button data-t="dea" class="on">DEA Miss Analysis</button>
-  <button data-t="cpt">Dock CPT</button>
+  <button data-t="cpt">CPT Miss Analysis</button>
   <button data-t="fl">Fluid Compliance</button>
 </nav>
 <main>
@@ -643,7 +643,7 @@ td.wkc{background:#f8f9fb;font-weight:700}
     <input type="file" id="fileIn" multiple="" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none">
   </div>
   <section class="panel" id="ctl">
-    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.4.6</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
+    <div class="ph"><div><b>Ripple Compliance Live</b><span class="ver">Dashboard v3.5.0</span></div><span class="pill" id="conn" title="Ripple Dashboard userscript">Not connected</span></div>
     <div class="row"><span class="lb">Site</span><select id="cSite" aria-label="Site"></select></div>
     <div class="row"><span class="lb">Week</span><select id="cWeek" aria-label="Week"></select><button class="btn hide" id="cWkClr">Clear week</button></div>
     <div class="info" id="cInfo"></div>
@@ -716,7 +716,7 @@ function weeks(anchorKey){
   return [mk(ps,'Previous Week'),mk(cs,sel?'Selected Week':'Current Week')];
 }
 const STALE_MIN=30;
-const stLabel=t=>/^rca:\s*\S/i.test(t)?'DEA Deep Dive · '+String(t).replace(/^rca:\s*/i,''):/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (Mercury / Tantei run in the background, this can take a few minutes)':'Refreshing…';
+const stLabel=t=>/^cptdd:/i.test(t)?'CPT Deep Dive · '+String(t).replace(/^cptdd:\s*/i,''):/^rca:\s*\S/i.test(t)?'DEA Deep Dive · '+String(t).replace(/^rca:\s*/i,''):/^fclm/i.test(t)?'Loading inbound volume':/^cpt/i.test(t)?'Refreshing · Dock CPT':/^fluid|^fl\b/i.test(t)?'Refreshing · Fluid Compliance':/^dea/i.test(t)?'Refreshing · DEA Miss':/^rca/i.test(t)?'Refreshing · DEA Deep Dive (Mercury / Tantei run in the background, this can take a few minutes)':'Refreshing…';
 const errLabel=t=>{t=String(t||'');if(/login|midway/i.test(t))return 'sign-in required (Midway). Open Ripple / FCLM once and try again.';if(/fail|nahi|timeout|error/i.test(t)&&/[a-z]{3,}\s(nahi|ka|ki|ke|me)\b/i.test(t))return 'some reports could not be loaded. Please try again.';return t;};   // auto refresh on open if data is older than this (minutes)
 const TODAY=(()=>{const t=new Date();t.setHours(0,0,0,0);return t;})();
 
@@ -786,7 +786,7 @@ function parseFluid(sheets){
 
 // ================= State =================
 const S={dea:null,cpt:null,fl:null,ts:{},src:'',tab:'dea',nodes:(()=>{try{return Object.assign({},CFG.DEFAULT_NODE,JSON.parse(LS.get('rd-nodes')||'{}'));}catch(e){return {...CFG.DEFAULT_NODE};}})()};
-function save(){const o={dea:S.dea,cpt:S.cpt,fl:S.fl,rca:S.rca,ts:S.ts,src:S.src,ob:S.ob};try{window.localStorage.setItem('rd-model',JSON.stringify(o));}catch(e){try{LS.set('rd-model',JSON.stringify({...o,cpt:S.cpt&&{...S.cpt,det:null}}));}catch(e2){}}}
+function save(){const o={dea:S.dea,cpt:S.cpt,fl:S.fl,rca:S.rca,ts:S.ts,src:S.src,ob:S.ob,cptdd:S.cptdd};try{window.localStorage.setItem('rd-model',JSON.stringify(o));}catch(e){try{LS.set('rd-model',JSON.stringify({...o,cpt:S.cpt&&{...S.cpt,det:null}}));}catch(e2){}}}
 function load(){try{const x=JSON.parse(LS.get('rd-model')||'null');if(x)Object.assign(S,x);}catch(e){}}
 
 // ================= Helpers for view =================
@@ -908,17 +908,29 @@ function trackTable(C,nd,W){
   const selWk=TT.wk||curWk, days=mkW(selWk).days.filter(d=>!future(d)).map(dKey);
   const wkCnt=k=>C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&wkOf(String(r[1]).slice(0,10))===k).length;
   const q=TT.q.toLowerCase();
-  const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[])];
-  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1]));
+  const nX=5+(C.xh||[]).length, ddOf=t=>(S.cptdd||{})[String(t)];   // v3.5.0: CPT Deep Dive results
+  const cols=['Node','CPT Day','Shift','Tracking ID','CPT Date',...(C.xh||[]),'Fluid/Non-Fluid','Rec/Exp'];
+  const base=C.det.filter(r=>(nd==='ALL'||r[0]===nd)&&days.includes(r[1])).map(r=>{const z=ddOf(r[3]);return [...r.slice(0,nX),z?(z.fl||'Unknown'):'Not run',z?(z.re||'Unknown'):'Not run'];});
   const byDay={}; base.forEach(r=>byDay[r[1]]=(byDay[r[1]]||0)+1);
   if(TT.day&&!days.includes(TT.day))TT.day='';
-  const FI=[0,5].filter(i=>i<cols.length&&!(i===0&&nd!=='ALL'));
+  const FI=[...new Set([0,5,nX,nX+1])].filter(i=>i<cols.length&&!(i===0&&nd!=='ALL'));
   const pass=(r,skip)=>(!TT.day||r[1]===TT.day)&&(!TT.sh||r[2]===TT.sh)&&(!q||r.join(' ').toLowerCase().includes(q))
     &&Object.entries(TT.f).every(([i,v])=>+i===skip||!FI.includes(+i)||String(r[i]??'')===v);
   const L=base.filter(r=>pass(r,-1)).sort((a,b)=>a[4]<b[4]?1:-1);
   const dl=k=>{const d=new Date(k+'T00:00:00');return `${dLbl(d)} (${DOW[d.getDay()]})`;};
   const active=!!(TT.day||TT.sh||TT.q||Object.keys(TT.f).some(i=>FI.includes(+i)));
-  let h=`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows${TT.day?' · '+dl(TT.day):''}</span></div>
+  // v3.5.0: 3 pivots (Rec/Exp, Fluid/Non-Fluid, Remarks) on the rows shown below
+  const pvDays=TT.day?[TT.day]:days, PT=L.length||1;
+  const pv=(t,f)=>{const vals=[...new Set(L.map(f))].sort();
+    return `<div style="flex:1;min-width:320px"><div style="font-weight:700;margin:0 0 6px">${t}</div><div class="wrap"><table><tr><th style="text-align:left">${t}</th>${pvDays.map(d=>`<th>${dLbl(new Date(d+'T00:00:00'))}</th>`).join('')}<th>Total</th><th>%</th></tr>
+      ${vals.map(v=>{const x=L.filter(r=>f(r)===v);return `<tr><td style="text-align:left">${esc(v||'(blank)')}</td>${pvDays.map(d=>{const n=x.filter(r=>r[1]===d).length;return `<td>${n||''}</td>`;}).join('')}<td><b>${x.length}</b></td><td>${(x.length/PT*100).toFixed(1)}</td></tr>`;}).join('')}
+      <tr class="total"><td style="text-align:left">Grand total</td>${pvDays.map(d=>`<td>${L.filter(r=>r[1]===d).length||''}</td>`).join('')}<td>${L.length}</td><td>100</td></tr></table></div></div>`;};
+  const notRun=[...new Set(L.filter(r=>!ddOf(r[3])).map(r=>r[3]))].length;
+  const PV=`<div class="sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">CPT Miss Analysis · ${esc(nd)}
+    <button class="btn o" id="cddRun">Run CPT Deep Dive (${TT.day?dl(TT.day):esc(wkLbl(selWk))} · ${notRun||L.length} TIDs${notRun?'':' again'})</button>
+    <button class="btn" id="cddX">Export CPT base file</button></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px">${pv('Rec/Exp',r=>r[nX+1])}${pv('Fluid/Non-Fluid',r=>r[nX])}${pv('Remarks',()=> 'Pending (rules not set yet)')}</div>`;
+  let h=PV+`<div class="sec">CPT Miss — Tracking IDs (${esc(nd)}) <span class="legend">${L.length.toLocaleString('en-IN')} rows${TT.day?' · '+dl(TT.day):''}</span></div>
   <div class="ctrl" style="margin-bottom:8px">
     <label style="font-size:12px;font-weight:700">Week <select id="ttW">${wks.map(k=>`<option value="${k===curWk?'':k}" ${k===selWk?'selected':''}>${esc(wkLbl(k))}${k===curWk?' (current)':''} · ${wkCnt(k)}</option>`).join('')}</select></label>
     <label style="font-size:12px;font-weight:700">Date <select id="ttD"><option value="">All days (${base.length})</option>${days.slice().reverse().map(d=>`<option value="${d}" ${d===TT.day?'selected':''}>${dl(d)} · ${byDay[d]||0}</option>`).join('')}</select></label>
@@ -938,6 +950,18 @@ function trackTable(C,nd,W){
   if(L.length>TT.lim)h+=`<div style="text-align:center;margin:8px"><button class="btn" id="ttM">Show more (${(L.length-TT.lim).toLocaleString('en-IN')} remaining)</button></div>`;
   setTimeout(()=>{
     const q=$('ttQ'); if(q){q.oninput=e=>{TT.q=e.target.value;TT.lim=200;clearTimeout(q._t);q._t=setTimeout(()=>{render();const n=$('ttQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},350);};}
+    $('cddRun')&&($('cddRun').onclick=()=>{
+      if(!$('conn').classList.contains('ok')){toast('Script not connected - turn on Ripple Dashboard in Tampermonkey',6000);return;}
+      const pick=L.some(r=>!ddOf(r[3]))?L.filter(r=>!ddOf(r[3])):L;
+      const items=[...new Map(pick.map(r=>[String(r[3]),{tid:String(r[3]),node:String(r[0])}])).values()].filter(x=>/\d{6,}/.test(x.tid));
+      if(!items.length){toast('No tracking IDs in this selection',4000);return;}
+      window._lastMsg=Date.now();const b=$('refresh');if(b){b.disabled=true;b.textContent='Refreshing…';}
+      setStatus('run',`CPT Deep Dive · ${items.length} TIDs in Tantei`,'Tantei pages open in background tabs and close by themselves. Please keep this page open.');
+      const m={type:'rd-cptdd',items};window.postMessage(m,'*');if(window.parent!==window)window.parent.postMessage(m,'*');});
+    $('cddX')&&($('cddX').onclick=()=>{const li=(C.xh||[]).findIndex(x=>/lane/i.test(x));
+      const H=['Node','CPT Day','Shift','Fluid/Non-Fluid','Rec/Exp','Tracking ID','CPT Date','lane','Remarks'];
+      const rows=L.map(r=>[r[0],r[1],r[2],r[nX],r[nX+1],r[3],r[4],li>=0?r[5+li]:'','']);
+      const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),'CPT Miss');XLSX.writeFile(wb,`CPT_Miss_Base_${nd}_${TT.day||('week_'+selWk)}.xlsx`);});
     $('ttW')&&($('ttW').onchange=e=>{TT.wk=e.target.value;TT.day='';TT.lim=200;render();});
     $('ttD')&&($('ttD').onchange=e=>{TT.day=e.target.value;TT.lim=200;render();});
     $('ttS')&&($('ttS').onchange=e=>{TT.sh=e.target.value;TT.lim=200;render();});
@@ -1165,7 +1189,7 @@ async function handleFiles(list){
 // The userscript posts "rd-data" to this page (window.postMessage)
 window.addEventListener('message',ev=>{
   const m=ev.data; if(!m||typeof m!=='object')return;
-  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.4.6 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
+  if(m.type==='rd-hello'){if(m.ver){const v=document.querySelector('#ctl .ver');if(v)v.textContent='Dashboard v3.5.0 · Script v'+m.ver;}$('conn').textContent='Connected to Ripple';$('conn').className='pill ok';$('refresh').disabled=false;}
   if(m.type==='rd-status'){const t=String(m.text||'');window._lastMsg=Date.now();if(/^fclm/i.test(t)){inbNote(true);return;}if(/done/i.test(t)){$('refresh').textContent=rLbl();$('refresh').disabled=false;setStatus('ok',t.replace(/^done/i,'Refresh complete'),'Last update: '+new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}));}else{$('refresh').textContent='Refreshing…';$('refresh').disabled=true;setStatus('run',stLabel(t),'Please keep this page open.');}}
   if(m.type==='rd-error'){toast('Refresh issue: '+errLabel(m.text),8000);setStatus('err','Refresh issue: '+errLabel(m.text));$('refresh').textContent=rLbl();$('refresh').disabled=false;}
   if(m.type==='rd-fclm-data'){if('err' in m)inbNote(false,m.err);else inbNote(true);S.ob=S.ob||{};const o=S.ob[m.node]||(S.ob[m.node]={});Object.entries(m.vol||{}).forEach(([k,v])=>{const n=okN(v);if(n!=null)o[k]=n;else if(v!==undefined)delete o[k];});if('err' in m){S.obErr=m.err||'';S.obState='';}save();clearTimeout(window._rt);window._rt=setTimeout(render,900);}
@@ -1347,6 +1371,8 @@ window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object
   if(m.type==='rd-merc-ask'&&m.ids&&m.ids.length){mercPanel(m.ids);toast('Mercury is not answering - use the orange box to upload the Mercury file',8000);}
   if(m.type==='rd-merc-ask-off'&&$('mercBox'))setTimeout(()=>$('mercBox')&&$('mercBox').remove(),3000);
 });
+window.addEventListener('message',ev=>{const m=ev.data;if(!m||typeof m!=='object')return;   // v3.5.0: CPT Deep Dive results
+  if(m.type==='rd-cptdd-data'&&m.res){S.cptdd=Object.assign(S.cptdd||{},m.res);save();clearTimeout(window._cddT);window._cddT=setTimeout(render,600);}});
 let _inbT=null;
 function inbNote(on,err){   // inbound volume loads in the background; the dashboard stays usable
   let n=$('inbNote'); if(!n){n=document.createElement('div');n.id='inbNote';n.className='legend';n.style.marginTop='8px';$('stbox').after(n);}
